@@ -27,6 +27,7 @@ import { GamificationHub } from './components/student/GamificationHub';
 import { AITutorChat } from './components/student/AITutorChat';
 import { AppCompetitionSidebar } from './components/student/AppCompetitionSidebar';
 import { StudentProfileBar } from './components/student/StudentProfileBar';
+import { UserPhoto } from './components/common/UserPhoto';
 
 import {
   LayoutDashboard,
@@ -180,7 +181,7 @@ const AdminLayout: React.FC = () => {
                 </span>
               </p>
               <p className="text-[11px] text-emerald-200/80">
-                Sessão autorizada como: <strong>{cfpAuth.label}</strong> ({cfpAuth.description})
+                Sessão autorizada como: <strong>{cfpAuth.label}</strong>
               </p>
             </div>
           </div>
@@ -347,10 +348,11 @@ const StudentLayout: React.FC = () => {
             {/* App Header inside Mockup */}
             <div className="bg-emerald-800 text-white p-3.5 flex items-center justify-between shrink-0 shadow-xs">
               <div className="flex items-center gap-2">
-                <img
+                <UserPhoto
                   src={activeStudent.avatar}
-                  alt={activeStudent.name}
-                  className="w-8 h-8 rounded-full border border-white/50 object-cover"
+                  name={activeStudent.name}
+                  size="sm"
+                  borderClassName="border border-white/50"
                 />
                 <div>
                   <p className="text-xs font-bold leading-tight">{activeStudent.name}</p>

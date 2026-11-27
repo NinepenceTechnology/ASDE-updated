@@ -12,6 +12,8 @@ export interface StudentAuthSession {
   isAuthenticated: boolean;
   isEnrolledCode: boolean;
   enrollmentCode?: string;
+  userName?: string;
+  studentId?: string;
   isTrial: boolean;
   trialDaysRemaining: number;
   isTrialExpired: boolean;
@@ -127,6 +129,11 @@ export interface Student {
   tuitionStatus: 'paid' | 'pending' | 'overdue';
   tuitionValue: number; // Meticais (MT / MZN)
   attendancePercent: number;
+  studentNumber?: string;
+  courseId?: string;
+  courseName?: string;
+  modality?: 'Presencial' | 'Online Ao Vivo' | 'Híbrido';
+  registrationFeeMT?: number;
   biNumber?: string; // B.I. Moçambicano (ex: 070100345678B)
   nuit?: string; // NUIT Fiscal de Moçambique (9 dígitos)
   province?: string; // Província (Sofala, Maputo, etc.)
@@ -182,6 +189,13 @@ export interface ClassGroup {
   currentUnit: string;
   status: 'active' | 'upcoming' | 'finished';
   studentIds: string[];
+  courseId?: string;
+  courseCategory?: string;
+  registrationFeeMT?: number;
+  tuitionPresencialMT?: number;
+  tuitionOnlineMT?: number;
+  tuitionLabel?: string;
+  videoCallActive?: boolean;
 }
 
 export interface AttendanceEntry {

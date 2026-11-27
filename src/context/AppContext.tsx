@@ -90,7 +90,7 @@ interface AppContextType {
   notices: SchoolNotice[];
 
   // Mutations
-  addStudent: (studentData: Omit<Student, 'id' | 'enrollmentCode' | 'appProgress' | 'grades' | 'pendingHomeworkCount' | 'enrolledAt'>) => void;
+  addStudent: (studentData: Omit<Student, 'id' | 'enrollmentCode' | 'appProgress' | 'grades' | 'pendingHomeworkCount' | 'enrolledAt'>) => { student: Student; enrollmentCode: string };
   updateStudent: (student: Student) => void;
   deleteStudent: (id: string) => void;
   addClassGroup: (classData: Omit<ClassGroup, 'id' | 'currentEnrollments' | 'syllabusProgress' | 'studentIds'>) => void;
@@ -155,10 +155,50 @@ interface AppContextType {
     avatar: string;
     level: CEFRLevel;
     enrollmentCode?: string;
-  }) => void;
+    classId?: string;
+    phone?: string;
+    email?: string;
+    modality?: 'Presencial' | 'Online Ao Vivo' | 'Híbrido';
+    registrationFeeMT?: number;
+    tuitionValue?: number;
+    targetGoal?: string;
+    forceNew?: boolean;
+  }) => { student: Student; enrollmentCode: string };
 }
 
-const STORAGE_KEY = 'linguabridge_academy_data_v1';
+const STORAGE_KEY = 'asde_cfpa_real_v2';
+
+const GUEST_STUDENT_PROFILE: Student = {
+  id: 'guest',
+  name: "Visitante • Let's Practice",
+  email: '',
+  phone: '',
+  enrollmentCode: '',
+  avatar: '',
+  level: 'A1',
+  targetGoal: 'Cursos em Aberto • CFPA',
+  classId: '',
+  className: 'Sem turma vinculada',
+  status: 'trial',
+  tuitionStatus: 'pending',
+  tuitionValue: 0,
+  attendancePercent: 100,
+  appProgress: {
+    xp: 0,
+    streakDays: 0,
+    lastActiveDate: 'Hoje',
+    completedLessonIds: [],
+    vocabularyMastered: 0,
+    speakingAccuracyAvg: 0,
+    currentUnitId: 'u-1',
+    hoursStudied: 0,
+    exercisesAverageScore: 0,
+    exercisesCompletedCount: 0,
+  },
+  grades: [],
+  pendingHomeworkCount: 0,
+  enrolledAt: new Date().toLocaleDateString('pt-PT'),
+};
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
@@ -166,9 +206,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [viewMode, setViewMode] = useState<'admin' | 'student'>('admin');
   const [adminSection, setAdminSection] = useState<AdminSection>('dashboard');
   const [studentTab, setStudentTab] = useState<StudentTab>('learn');
-  const [activeStudentId, setActiveStudentId] = useState<string>('stu-1');
+  const [activeStudentId, setActiveStudentId] = useState<string>('');
   const [mobilePreviewFrame, setMobilePreviewFrame] = useState<boolean>(false);
-  const [activeVideoRoomId, setActiveVideoRoomId] = useState<string>('cls-1');
+  const [activeVideoRoomId, setActiveVideoRoomId] = useState<string>('cls-ielts-08');
   const [isQuickSearchOpen, setIsQuickSearchOpen] = useState<boolean>(false);
   const [quickSearchInitialQuery, setQuickSearchInitialQuery] = useState<string>('');
   const [quickSearchInitialCategory, setQuickSearchInitialCategory] = useState<
@@ -323,19 +363,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [students, teachers, classes, courses, staffUsers, communicationLogs, units, invoices, sessions, notices]);
 
-  const activeStudent = students.find((s) => s.id === activeStudentId) || students[0] || INITIAL_STUDENTS[0];
+  const activeStudent = students.find((s) => s.id === activeStudentId) || students[0] || GUEST_STUDENT_PROFILE;
 
   // Actions
   const addStudent = (studentData: Omit<Student, 'id' | 'enrollmentCode' | 'appProgress' | 'grades' | 'pendingHomeworkCount' | 'enrolledAt'>) => {
     const newId = `stu-${Date.now()}`;
-    const year = new Date().getFullYear();
-    const randomNum = Math.floor(1000 + Math.random() * 9000);
-    const code = `LB-${year}-${randomNum}`;
-    
+    const nextNum =
+      students.reduce((max, s) => {
+        const prefix = parseInt(s.studentNumber || s.enrollmentCode.split('-')[0] || '0', 10);
+        return Number.isFinite(prefix) && prefix > max ? prefix : max;
+      }, 0) + 1;
+    const studentNumber = String(nextNum).padStart(3, '0');
+    const targetClass = classes.find((c) => c.id === studentData.classId);
+    const turmaCode = targetClass?.code || 'CFPA';
+    const code = `${studentNumber}-${turmaCode}-${studentData.level}`;
+
     const newStudent: Student = {
       ...studentData,
       id: newId,
+      studentNumber,
       enrollmentCode: code,
+      className: targetClass?.name || studentData.className || 'Turma CFPA',
+      courseId: studentData.courseId || targetClass?.courseId,
+      courseName: studentData.courseName || targetClass?.name,
+      registrationFeeMT: studentData.registrationFeeMT ?? targetClass?.registrationFeeMT ?? 500,
       enrolledAt: new Date().toLocaleDateString('pt-PT'),
       pendingHomeworkCount: 0,
       appProgress: {
@@ -355,19 +406,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     setStudents((prev) => [newStudent, ...prev]);
 
-    // Add invoice for first tuition
+    const regFee = newStudent.registrationFeeMT || 0;
     const newInvoice: FinancialInvoice = {
       id: `inv-${Date.now()}`,
       studentId: newId,
       studentName: newStudent.name,
-      description: `Matrícula & Mensalidade Inicial - ${newStudent.level}`,
-      amount: newStudent.tuitionValue,
+      description: `Inscrição (${regFee} MT) & Mensalidade - ${newStudent.className}`,
+      amount: newStudent.tuitionValue + regFee,
       dueDate: new Date(Date.now() + 10 * 86400000).toLocaleDateString('pt-PT'),
       status: 'pending',
     };
     setInvoices((prev) => [newInvoice, ...prev]);
 
-    // Update class enrollment count
     if (newStudent.classId) {
       setClasses((prev) =>
         prev.map((c) =>
@@ -381,6 +431,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         )
       );
     }
+
+    return { student: newStudent, enrollmentCode: code };
   };
 
   const updateStudent = (updatedStudent: Student) => {
@@ -668,19 +720,40 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!clean) {
       return {
         success: false,
-        message: 'Por favor, digite o seu código de inscrição do CFP ASDE.',
+        message: 'Digite o código de aluno (Número-Turma-Nível).',
       };
     }
 
     const matched = students.find((s) => s.enrollmentCode.trim().toUpperCase() === clean);
+    const patternMatch = /^\d{2,4}-[A-Z0-9]+-(A1|A2|B1|B2|C1|C2)$/i.test(clean);
+
+    if (!matched && !patternMatch) {
+      return {
+        success: false,
+        message: 'Código não encontrado. Use o formato Número-Turma-Nível (ex: 001-IELTS08-B1).',
+      };
+    }
+
+    let boundStudentId = matched?.id;
+    let boundUserName = matched?.name || 'Formando CFPA';
+
     if (matched) {
       setActiveStudentId(matched.id);
+      if (matched.classId) setActiveVideoRoomId(matched.classId);
+    } else if (patternMatch) {
+      const parts = clean.split('-');
+      const matchedClass = classes.find((c) => c.code.toUpperCase() === parts[1]);
+      if (matchedClass) {
+        setActiveVideoRoomId(matchedClass.id);
+      }
     }
 
     const session: StudentAuthSession = {
       isAuthenticated: true,
       isEnrolledCode: true,
       enrollmentCode: clean,
+      studentId: boundStudentId,
+      userName: boundUserName,
       isTrial: false,
       trialDaysRemaining: 999,
       isTrialExpired: false,
@@ -690,10 +763,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       sessionStorage.setItem('asde_student_auth', JSON.stringify(session));
     } catch {}
     setViewMode('student');
+    setStudentTab('learn');
     setPortalGateOpen(false);
     return {
       success: true,
-      message: 'Código de inscrição ASDE validado! Acesso ilimitado liberado.',
+      message: "Código validado! Acesso ilimitado ao LET'S PRACTICE desbloqueado.",
     };
   };
 
@@ -712,6 +786,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       sessionStorage.setItem('asde_student_auth', JSON.stringify(session));
     } catch {}
     setViewMode('student');
+    setStudentTab('learn');
     setPortalGateOpen(false);
   };
 
@@ -729,64 +804,92 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     avatar: string;
     level: CEFRLevel;
     enrollmentCode?: string;
-  }) => {
-    const hasCode = !!(profile.enrollmentCode && profile.enrollmentCode.trim());
-    const validCode = hasCode
-      ? profile.enrollmentCode!.trim().toUpperCase()
-      : `ASDE-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
+    classId?: string;
+    phone?: string;
+    email?: string;
+    modality?: 'Presencial' | 'Online Ao Vivo' | 'Híbrido';
+    registrationFeeMT?: number;
+    tuitionValue?: number;
+    targetGoal?: string;
+    forceNew?: boolean;
+  }): { student: Student; enrollmentCode: string } => {
+    const targetClass = classes.find((c) => c.id === profile.classId) || classes[0];
+    const current = !profile.forceNew ? students.find((s) => s.id === activeStudentId) : undefined;
 
-    const current = students.find((s) => s.id === activeStudentId);
-    if (current) {
+    if (current && current.id !== 'guest') {
       const updated: Student = {
         ...current,
         name: profile.name,
         avatar: profile.avatar || current.avatar,
         level: profile.level,
-        enrollmentCode: hasCode ? validCode : current.enrollmentCode,
+        classId: targetClass?.id || current.classId,
+        className: targetClass?.name || current.className,
+        modality: profile.modality || current.modality,
       };
       updateStudent(updated);
-    } else {
-      addStudent({
-        name: profile.name,
-        email: `${profile.name.toLowerCase().replace(/\s+/g, '.')}@asde.edu`,
-        phone: '+244 923 000 000',
-        level: profile.level,
-        targetGoal: `Formação em Inglês ASDE - Nível ${profile.level}`,
-        classId: classes[0]?.id || 'cls-1',
-        className: classes[0]?.name || 'Turma ASDE',
-        status: hasCode ? 'active' : 'trial',
-        tuitionStatus: 'paid',
-        tuitionValue: 480,
-        attendancePercent: 100,
-        avatar: profile.avatar,
-      });
-    }
-
-    if (hasCode) {
-      setStudentAuth({
+      const session: StudentAuthSession = {
         isAuthenticated: true,
         isEnrolledCode: true,
-        enrollmentCode: validCode,
+        enrollmentCode: updated.enrollmentCode,
+        studentId: updated.id,
+        userName: updated.name,
         isTrial: false,
         trialDaysRemaining: 999,
         isTrialExpired: false,
-      });
+      };
+      setStudentAuth(session);
       try {
-        sessionStorage.setItem(
-          'asde_student_auth',
-          JSON.stringify({
-            isAuthenticated: true,
-            isEnrolledCode: true,
-            enrollmentCode: validCode,
-            isTrial: false,
-            trialDaysRemaining: 999,
-            isTrialExpired: false,
-          })
-        );
+        sessionStorage.setItem('asde_student_auth', JSON.stringify(session));
       } catch {}
-    } else {
-      startStudentTrial();
+      return { student: updated, enrollmentCode: updated.enrollmentCode };
     }
+
+    const tuition =
+      profile.tuitionValue ??
+      (profile.modality === 'Online Ao Vivo'
+        ? targetClass?.tuitionOnlineMT || targetClass?.tuitionPresencialMT || 2000
+        : targetClass?.tuitionPresencialMT || 1500);
+
+    const created = addStudent({
+      name: profile.name.trim(),
+      email: profile.email?.trim() || `${profile.name.toLowerCase().replace(/\s+/g, '.')}@cfpa.co.mz`,
+      phone: profile.phone?.trim() || '+258 87 541 1436',
+      level: profile.level,
+      targetGoal: profile.targetGoal || targetClass?.name || `Formação CFPA - Nível ${profile.level}`,
+      classId: targetClass?.id || '',
+      className: targetClass?.name || 'Turma CFPA',
+      courseId: targetClass?.courseId,
+      courseName: targetClass?.name,
+      modality: profile.modality || targetClass?.modality || 'Híbrido',
+      registrationFeeMT: profile.registrationFeeMT ?? targetClass?.registrationFeeMT ?? 500,
+      status: 'active',
+      tuitionStatus: 'pending',
+      tuitionValue: tuition,
+      attendancePercent: 100,
+      avatar: profile.avatar,
+    });
+
+    setActiveStudentId(created.student.id);
+    if (created.student.classId) {
+      setActiveVideoRoomId(created.student.classId);
+    }
+
+    const session: StudentAuthSession = {
+      isAuthenticated: true,
+      isEnrolledCode: true,
+      enrollmentCode: created.enrollmentCode,
+      studentId: created.student.id,
+      userName: created.student.name,
+      isTrial: false,
+      trialDaysRemaining: 999,
+      isTrialExpired: false,
+    };
+    setStudentAuth(session);
+    try {
+      sessionStorage.setItem('asde_student_auth', JSON.stringify(session));
+    } catch {}
+
+    return created;
   };
 
   const resetAllData = () => {
@@ -811,7 +914,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setInvoices(INITIAL_INVOICES);
     setSessions(INITIAL_SESSIONS);
     setNotices(INITIAL_NOTICES);
-    setActiveStudentId('stu-1');
+    setActiveStudentId('');
   };
 
   const openVideoRoom = (roomId?: string, forceMode?: 'admin' | 'student') => {

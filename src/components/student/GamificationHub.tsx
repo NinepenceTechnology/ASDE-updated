@@ -1,5 +1,6 @@
 import React from 'react';
 import { useApp } from '../../context/AppContext';
+import { UserPhoto } from '../common/UserPhoto';
 import {
   Trophy,
   Flame,
@@ -61,10 +62,11 @@ export const GamificationHub: React.FC = () => {
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="flex items-center gap-4">
             <div className="relative">
-              <img
+              <UserPhoto
                 src={activeStudent.avatar}
-                alt={activeStudent.name}
-                className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover border-2 border-indigo-400/50 shadow-md"
+                name={activeStudent.name}
+                size="xl"
+                borderClassName="border-2 border-indigo-400/50 shadow-md"
               />
               <span className="absolute -bottom-2 -right-2 px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 font-black text-[10px] border border-white">
                 Nível {currentLevel}
@@ -233,7 +235,8 @@ export const GamificationHub: React.FC = () => {
           <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-600 space-y-1">
             <span className="font-bold text-slate-900 block">Diagnóstico do Professor:</span>
             <p>
-              Lucas apresenta excelente ritmo de fala e confiança comunicativa. O foco deste bimestre é refinar tempos verbais compostos e phrasal verbs corporativos.
+              {activeStudent.grades?.[0]?.teacherFeedback ||
+                `${activeStudent.name} está em acompanhamento contínuo nas atividades orais e gramaticais no CFPA.`}
             </p>
           </div>
 

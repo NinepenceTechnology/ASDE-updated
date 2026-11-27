@@ -149,17 +149,17 @@ export const StudentProfileBar: React.FC = () => {
                   <span>Acesso Experimental Ativo</span>
                 </div>
                 <p className="text-[10px] text-slate-300">
-                  Insira o código fornecido pela secretaria da escola para desbloqueio ilimitado.
+                  Insira o seu código (Número-Turma-Nível) para acesso ilimitado ao LET'S PRACTICE.
                 </p>
               </div>
 
               <form onSubmit={handleActivateUnlimited} className="flex items-center gap-1.5">
                 <input
-                  type="password"
-                  placeholder="Código de Acesso"
+                  type="text"
+                  placeholder="001-IELTS08-B1"
                   value={codeActivationInput}
                   onChange={(e) => setCodeActivationInput(e.target.value)}
-                  className="px-2.5 py-1 text-xs rounded-lg bg-black/30 border border-white/20 text-white placeholder-slate-400 focus:outline-hidden focus:ring-1 focus:ring-emerald-400 w-28"
+                  className="px-2.5 py-1 text-xs rounded-lg bg-black/30 border border-white/20 text-white placeholder-slate-400 focus:outline-hidden focus:ring-1 focus:ring-emerald-400 w-32 font-mono uppercase"
                 />
                 <button
                   type="submit"
@@ -288,16 +288,16 @@ export const StudentProfileBar: React.FC = () => {
               {/* Enrollment Code */}
               <div>
                 <label className="block font-bold text-slate-700 mb-1">
-                  Código de Matrícula (ASDE):
+                  Código de Estudante (Número-Turma-Nível):
                 </label>
                 <input
                   type="text"
-                  placeholder="Ex: ASDE-2025-0142"
+                  placeholder="Ex: 001-IELTS08-B1"
                   value={formData.enrollmentCode}
                   onChange={(e) =>
                     setFormData((p) => ({ ...p, enrollmentCode: e.target.value }))
                   }
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 font-mono"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 font-mono uppercase"
                 />
               </div>
 

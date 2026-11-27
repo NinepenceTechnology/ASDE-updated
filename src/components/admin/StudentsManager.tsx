@@ -51,6 +51,8 @@ export const StudentsManager: React.FC = () => {
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
   const [certificateStudent, setCertificateStudent] = useState<Student | null>(null);
   const [certType, setCertType] = useState<'certificate' | 'declaration'>('certificate');
+  const [createdEnrollmentBanner, setCreatedEnrollmentBanner] = useState<{ name: string; code: string } | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   // Form state for new student
   const [formData, setFormData] = useState({
@@ -84,7 +86,7 @@ export const StudentsManager: React.FC = () => {
     e.preventDefault();
     if (!formData.name.trim()) return;
 
-    addStudent({
+    const res = addStudent({
       name: formData.name,
       email: formData.email,
       phone: formData.phone,
@@ -96,12 +98,13 @@ export const StudentsManager: React.FC = () => {
       className: formData.className,
       status: formData.status,
       tuitionStatus: formData.tuitionStatus,
-      tuitionValue: Number(formData.tuitionValue) || 3500,
+      tuitionValue: Number(formData.tuitionValue) || 1500,
       attendancePercent: formData.attendancePercent,
       avatar: formData.avatar,
       notes: formData.notes,
     });
 
+    setCreatedEnrollmentBanner({ name: res.student.name, code: res.enrollmentCode });
     setIsAddModalOpen(false);
     // Reset
     setFormData({
@@ -207,6 +210,31 @@ export const StudentsManager: React.FC = () => {
         <LevelStudentsListEvaluator />
       ) : (
         <>
+
+      {createdEnrollmentBanner && (
+        <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-300 flex flex-wrap items-center justify-between gap-3 shadow-xs">
+          <div className="flex items-center gap-3">
+            <CheckCircle className="w-5 h-5 text-emerald-700 shrink-0" />
+            <div className="text-xs">
+              <p className="font-bold text-emerald-950">
+                Aluno inscrito na turma: {createdEnrollmentBanner.name}
+              </p>
+              <p className="text-emerald-800">
+                Código de acesso LET&apos;S PRACTICE (Número-Turma-Nível):{' '}
+                <strong className="font-mono text-sm bg-white px-2 py-0.5 rounded border border-emerald-300">
+                  {createdEnrollmentBanner.code}
+                </strong>
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={() => setCreatedEnrollmentBanner(null)}
+            className="text-xs font-bold text-emerald-800 hover:text-emerald-950 cursor-pointer"
+          >
+            Fechar
+          </button>
+        </div>
+      )}
 
       {/* Filters & Search Bar */}
       <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col md:flex-row gap-3 items-center justify-between">
@@ -430,17 +458,33 @@ export const StudentsManager: React.FC = () => {
                         >
                           <Award className="w-4 h-4" />
                         </button>
-                        <button
-                          onClick={() => {
-                            if (window.confirm(`Deseja realmente remover a matrícula de ${st.name}?`)) {
-                              deleteStudent(st.id);
-                            }
-                          }}
-                          title="Remover Matrícula"
-                          className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                        {confirmDeleteId === st.id ? (
+                          <div className="flex items-center gap-1">
+                            <button
+                              onClick={() => {
+                                deleteStudent(st.id);
+                                setConfirmDeleteId(null);
+                              }}
+                              className="px-2 py-1 rounded-lg bg-rose-600 text-white text-[10px] font-bold cursor-pointer"
+                            >
+                              Confirmar
+                            </button>
+                            <button
+                              onClick={() => setConfirmDeleteId(null)}
+                              className="px-2 py-1 rounded-lg bg-slate-200 text-slate-700 text-[10px] font-bold cursor-pointer"
+                            >
+                              Cancelar
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            onClick={() => setConfirmDeleteId(st.id)}
+                            title="Remover Matrícula"
+                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>

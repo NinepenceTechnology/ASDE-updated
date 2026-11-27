@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
 import { CEFRLevel, CEFR_IELTS_MAP } from '../../types';
+import { UserPhoto } from '../common/UserPhoto';
 import {
   Trophy,
   Clock,
@@ -189,10 +190,11 @@ export const AppCompetitionSidebar: React.FC<AppCompetitionSidebarProps> = ({
           </div>
 
           <div className="flex items-center gap-3">
-            <img
+            <UserPhoto
               src={winnerByHours.avatar}
-              alt={winnerByHours.name}
-              className="w-12 h-12 rounded-full object-cover border-2 border-emerald-500 shadow-sm shrink-0"
+              name={winnerByHours.name}
+              size="md"
+              borderClassName="border-2 border-emerald-500 shadow-sm shrink-0"
             />
             <div className="flex-1 min-w-0">
               <h4 className="font-extrabold text-xs text-slate-900 truncate">
@@ -227,10 +229,11 @@ export const AppCompetitionSidebar: React.FC<AppCompetitionSidebarProps> = ({
           </div>
 
           <div className="flex items-center gap-3">
-            <img
+            <UserPhoto
               src={winnerByGrades.avatar}
-              alt={winnerByGrades.name}
-              className="w-12 h-12 rounded-full object-cover border-2 border-amber-400 shadow-sm shrink-0"
+              name={winnerByGrades.name}
+              size="md"
+              borderClassName="border-2 border-amber-400 shadow-sm shrink-0"
             />
             <div className="flex-1 min-w-0">
               <h4 className="font-extrabold text-xs text-slate-900 truncate">
@@ -287,10 +290,11 @@ export const AppCompetitionSidebar: React.FC<AppCompetitionSidebarProps> = ({
                   >
                     {idx + 1}
                   </span>
-                  <img
+                  <UserPhoto
                     src={student.avatar}
-                    alt={student.name}
-                    className="w-7 h-7 rounded-full object-cover shrink-0"
+                    name={student.name}
+                    size="sm"
+                    className="shrink-0"
                   />
                   <div className="min-w-0">
                     <p className="font-bold text-slate-900 truncate flex items-center gap-1">

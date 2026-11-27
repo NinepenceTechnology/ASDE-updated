@@ -30,6 +30,8 @@ import {
   ArrowRight,
   RotateCcw,
   Check,
+  Lock,
+  ShieldCheck,
 } from 'lucide-react';
 import { UserPhoto } from '../common/UserPhoto';
 import { WhiteboardCanvas } from './WhiteboardCanvas';
@@ -58,6 +60,8 @@ export const VideoCallHub: React.FC = () => {
     staffUsers,
     activeStudent,
     cfpAuth,
+    studentAuth,
+    setPortalGateOpen,
     activeVideoRoomId,
     setActiveVideoRoomId,
     saveAttendanceSession,
@@ -66,23 +70,26 @@ export const VideoCallHub: React.FC = () => {
   // Call connection state: in-call vs disconnected (hung up)
   const [isInCall, setIsInCall] = useState<boolean>(true);
 
+  // Selected Docente ID when logged in as 'docente'
+  const [selectedDocenteId, setSelectedDocenteId] = useState<string>(() => teachers[0]?.id || 't-1');
+
   // Active room category: 'class' | 'general' | 'staff' | 'level'
   const [roomCategory, setRoomCategory] = useState<VideoRoomType>(() => {
     if (activeVideoRoomId === 'general') return 'general';
-    if (activeVideoRoomId === 'staff') return 'staff';
+    if (activeVideoRoomId === 'staff' && viewMode === 'admin') return 'staff';
     if (activeVideoRoomId.startsWith('level-')) return 'level';
     return 'class';
   });
 
   // Selected Class ID for class-specific room
   const [selectedClassId, setSelectedClassId] = useState<string>(() => {
-    if (activeVideoRoomId && !['general', 'staff'].includes(activeVideoRoomId) && !activeVideoRoomId.startsWith('level-')) {
-      return activeVideoRoomId;
-    }
     if (viewMode === 'student' && activeStudent?.classId) {
       return activeStudent.classId;
     }
-    return classes[0]?.id || 'cls-1';
+    if (activeVideoRoomId && !['general', 'staff'].includes(activeVideoRoomId) && !activeVideoRoomId.startsWith('level-')) {
+      return activeVideoRoomId;
+    }
+    return classes[0]?.id || 'cls-ielts-08';
   });
 
   // Selected Level for Level-based Conversation Club
@@ -115,6 +122,37 @@ export const VideoCallHub: React.FC = () => {
   const currentClass = classes.find((c) => c.id === selectedClassId) || classes[0];
   const currentTeacher = teachers.find((t) => t.id === currentClass?.teacherId) || teachers[0];
 
+  // Strict Turma Video Call Access Rules:
+  // ONLY: (1) Students enrolled in that turma, (2) The teacher of that turma, (3) Direção Geral (admin_ceo / cfp_geral)
+  const isDirector = viewMode === 'admin' && (cfpAuth?.role === 'admin_ceo' || cfpAuth?.role === 'cfp_geral');
+
+  const canAccessClass = useCallback(
+    (clsId?: string) => {
+      const cls = classes.find((c) => c.id === clsId);
+      if (!cls) return false;
+      if (isDirector) return true;
+      if (viewMode === 'admin' && cfpAuth?.role === 'docente') {
+        return cls.teacherId === selectedDocenteId;
+      }
+      if (viewMode === 'student') {
+        return Boolean(
+          studentAuth?.isEnrolledCode &&
+            activeStudent?.id !== 'guest' &&
+            activeStudent?.classId === cls.id
+        );
+      }
+      return false;
+    },
+    [classes, isDirector, viewMode, cfpAuth?.role, selectedDocenteId, studentAuth?.isEnrolledCode, activeStudent?.id, activeStudent?.classId]
+  );
+
+  const hasCurrentRoomAccess =
+    roomCategory === 'class'
+      ? canAccessClass(currentClass?.id)
+      : roomCategory === 'staff'
+      ? viewMode === 'admin'
+      : true;
+
   // Actual Students enrolled in this specific class
   const classStudents = useMemo(() => {
     if (!currentClass) return [];
@@ -134,32 +172,40 @@ export const VideoCallHub: React.FC = () => {
         isHost: false,
       };
     } else {
-      // In Admin / Staff view:
       const staffMatch = staffUsers.find(
         (s) =>
           cfpAuth?.label?.toLowerCase().includes(s.name.toLowerCase()) ||
           cfpAuth?.role === s.role
       );
-      const teacherMatch = teachers.find(
-        (t) =>
-          t.id === currentClass?.teacherId ||
-          t.name.toLowerCase().includes(cfpAuth?.label?.toLowerCase() || '')
-      );
+      const teacherMatch =
+        cfpAuth?.role === 'docente'
+          ? teachers.find((t) => t.id === selectedDocenteId)
+          : teachers.find(
+              (t) =>
+                t.id === currentClass?.teacherId ||
+                t.name.toLowerCase().includes(cfpAuth?.label?.toLowerCase() || '')
+            );
 
-      const name = teacherMatch?.name || staffMatch?.name || currentTeacher?.name || 'Dr. David Alistair Ward';
-      const role = teacherMatch ? ('teacher' as const) : staffMatch?.role === 'director' ? ('director' as const) : ('staff' as const);
+      const name = isDirector
+        ? staffMatch?.name || cfpAuth?.label || 'Direção Geral CFPA'
+        : teacherMatch?.name || staffMatch?.name || currentTeacher?.name || 'Docente CFPA';
+      const role = isDirector
+        ? ('director' as const)
+        : teacherMatch
+        ? ('teacher' as const)
+        : ('staff' as const);
 
       return {
-        id: teacherMatch?.id || staffMatch?.id || 'staff-local',
+        id: isDirector ? 'director-geral' : teacherMatch?.id || staffMatch?.id || 'staff-local',
         name,
         avatar: teacherMatch?.avatar || staffMatch?.avatar || '',
         role,
         level: undefined,
-        displayTitle: `${name} (Você • ${role === 'teacher' ? 'Docente Responsável' : 'Direção/Staff'})`,
+        displayTitle: `${name} (Você • ${role === 'director' ? 'Direção Geral' : role === 'teacher' ? 'Docente' : 'Staff'})`,
         isHost: true,
       };
     }
-  }, [viewMode, activeStudent, currentTeacher, currentClass, staffUsers, teachers, cfpAuth]);
+  }, [viewMode, activeStudent, currentTeacher, currentClass, staffUsers, teachers, cfpAuth, isDirector, selectedDocenteId]);
 
   // Dynamic state for remote participants' interactive status
   const [remoteParticipantStates, setRemoteParticipantStates] = useState<
@@ -828,7 +874,7 @@ export const VideoCallHub: React.FC = () => {
             }`}
           >
             <GraduationCap className="w-3.5 h-3.5" />
-            <span>Chamada de Turma (Alunos & Docente)</span>
+            <span>Chamada de Turma (Ativo)</span>
           </button>
 
           <button
@@ -844,24 +890,26 @@ export const VideoCallHub: React.FC = () => {
             }`}
           >
             <Building2 className="w-3.5 h-3.5" />
-            <span>Chamada Geral (Institucional)</span>
+            <span>Chamada Geral</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              setRoomCategory('staff');
-              setActiveVideoRoomId('staff');
-            }}
-            className={`px-3 py-1.5 rounded-xl transition cursor-pointer flex items-center gap-1.5 ${
-              roomCategory === 'staff'
-                ? 'bg-emerald-500 text-slate-950 font-black shadow-xs'
-                : 'bg-white/10 text-emerald-100 hover:bg-white/20'
-            }`}
-          >
-            <Briefcase className="w-3.5 h-3.5" />
-            <span>Reunião de Staff</span>
-          </button>
+          {viewMode === 'admin' && (
+            <button
+              type="button"
+              onClick={() => {
+                setRoomCategory('staff');
+                setActiveVideoRoomId('staff');
+              }}
+              className={`px-3 py-1.5 rounded-xl transition cursor-pointer flex items-center gap-1.5 ${
+                roomCategory === 'staff'
+                  ? 'bg-emerald-500 text-slate-950 font-black shadow-xs'
+                  : 'bg-white/10 text-emerald-100 hover:bg-white/20'
+              }`}
+            >
+              <Briefcase className="w-3.5 h-3.5" />
+              <span>Reunião de Staff</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -880,28 +928,65 @@ export const VideoCallHub: React.FC = () => {
           </button>
         </div>
 
+        {/* Docente Identity Switcher for Teachers */}
+        {roomCategory === 'class' && viewMode === 'admin' && cfpAuth?.role === 'docente' && (
+          <div className="flex flex-wrap items-center gap-2 pt-2 text-xs">
+            <span className="text-[11px] text-emerald-300 font-semibold">Docente Autenticado:</span>
+            <select
+              value={selectedDocenteId}
+              onChange={(e) => {
+                const nextT = e.target.value;
+                setSelectedDocenteId(nextT);
+                const firstTeacherClass = classes.find((c) => c.teacherId === nextT);
+                if (firstTeacherClass) {
+                  setSelectedClassId(firstTeacherClass.id);
+                  setActiveVideoRoomId(firstTeacherClass.id);
+                }
+              }}
+              className="px-3 py-1 rounded-lg bg-emerald-900 border border-emerald-600 text-white font-bold text-xs cursor-pointer"
+            >
+              {teachers.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
         {/* Secondary Sub-selector for Class or Level */}
         {roomCategory === 'class' && (
           <div className="flex flex-wrap items-center gap-2 pt-2 text-xs">
-            <span className="text-[11px] text-emerald-300 font-semibold">Turma Selecionada:</span>
+            <span className="text-[11px] text-emerald-300 font-semibold">
+              Turma ({isDirector ? 'Acesso Direção Geral' : 'Exclusivo da Turma'}):
+            </span>
             <div className="flex flex-wrap gap-1.5">
-              {classes.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => {
-                    setSelectedClassId(c.id);
-                    setActiveVideoRoomId(c.id);
-                  }}
-                  className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
-                    selectedClassId === c.id
-                      ? 'bg-white text-emerald-950 shadow-xs'
-                      : 'bg-emerald-900/80 text-emerald-200 hover:bg-emerald-800'
-                  }`}
-                >
-                  {c.name} ({students.filter((s) => s.classId === c.id).length} formandos)
-                </button>
-              ))}
+              {classes.map((c) => {
+                const allowed = canAccessClass(c.id);
+                const count = students.filter((s) => s.classId === c.id).length;
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedClassId(c.id);
+                      setActiveVideoRoomId(c.id);
+                    }}
+                    className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
+                      selectedClassId === c.id
+                        ? 'bg-white text-emerald-950 shadow-xs'
+                        : allowed
+                        ? 'bg-emerald-900/80 text-emerald-200 hover:bg-emerald-800'
+                        : 'bg-slate-900/70 text-slate-400 border border-slate-700/60'
+                    }`}
+                  >
+                    {!allowed && <Lock className="w-3 h-3 text-amber-400 shrink-0" />}
+                    <span>
+                      {c.code} • {c.schedule} ({count})
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         )}
@@ -947,7 +1032,44 @@ export const VideoCallHub: React.FC = () => {
         </div>
       )}
 
-      {/* Main Video Call Area: Video Grid + Side Panels */}
+      {/* STRICT ACCESS GATE FOR CLASS VIDEO CALL */}
+      {!hasCurrentRoomAccess ? (
+        <div className="bg-white rounded-3xl border-2 border-amber-300 shadow-xl p-8 text-center max-w-xl mx-auto space-y-4">
+          <div className="inline-flex p-4 rounded-2xl bg-amber-50 text-amber-600 border border-amber-200">
+            <Lock className="w-10 h-10" />
+          </div>
+          <h2 className="text-xl font-black text-slate-900">
+            Sala Exclusiva da Turma {currentClass?.code}
+          </h2>
+          <p className="text-xs text-slate-600 leading-relaxed">
+            O acesso ao Video Call desta turma é restrito aos <strong>alunos inscritos na turma</strong>, ao <strong>professor da turma ({currentTeacher?.name})</strong> e à <strong>Direção Geral</strong>.
+          </p>
+          <div className="flex flex-wrap justify-center gap-2.5 pt-2">
+            {viewMode === 'student' && (
+              <button
+                type="button"
+                onClick={() => setPortalGateOpen(true)}
+                className="px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs shadow-md transition cursor-pointer"
+              >
+                Inscrever-se ou Inserir Código da Turma
+              </button>
+            )}
+            {viewMode === 'student' && studentAuth?.isEnrolledCode && activeStudent?.classId && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedClassId(activeStudent.classId);
+                  setActiveVideoRoomId(activeStudent.classId);
+                }}
+                className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-md transition cursor-pointer"
+              >
+                Ir para Minha Turma
+              </button>
+            )}
+          </div>
+        </div>
+      ) : (
+      /* Main Video Call Area: Video Grid + Side Panels */
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {/* Left/Center Column: Video Stage & Controls */}
         <div className={activeSideTab ? 'lg:col-span-8 space-y-4' : 'lg:col-span-12 space-y-4'}>
@@ -1574,6 +1696,7 @@ export const VideoCallHub: React.FC = () => {
           </div>
         )}
       </div>
+      )}
     </div>
   );
 };

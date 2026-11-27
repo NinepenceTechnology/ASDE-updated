@@ -21,6 +21,7 @@ import {
   Layers,
   AlertCircle,
 } from 'lucide-react';
+import { UserPhoto } from '../common/UserPhoto';
 
 interface EvaluationDraft {
   speaking: number;
@@ -34,7 +35,7 @@ interface EvaluationDraft {
 }
 
 export const LevelStudentsListEvaluator: React.FC = () => {
-  const { students, addStudentGrade } = useApp();
+  const { students, teachers, addStudentGrade } = useApp();
 
   const [selectedLevel, setSelectedLevel] = useState<string>('all');
   const [searchTerm, setSearchTerm] = useState<string>('');
@@ -122,7 +123,7 @@ export const LevelStudentsListEvaluator: React.FC = () => {
       writing: Number(draft.writing),
       grammar: Number(draft.grammar),
       teacherFeedback: draft.teacherFeedback,
-      evaluatorTeacherId: 'tch-1',
+      evaluatorTeacherId: teachers[0]?.id || 't-1',
       appExposureHours: Number(draft.appExposureHours),
       appExercisesScore: Number(draft.appExercisesScore),
       appCompletedExercisesCount: student.appProgress.exercisesCompletedCount || 0,
@@ -318,10 +319,11 @@ export const LevelStudentsListEvaluator: React.FC = () => {
                       {/* Student info */}
                       <td className="py-3 px-4">
                         <div className="flex items-center gap-3">
-                          <img
+                          <UserPhoto
                             src={student.avatar}
-                            alt={student.name}
-                            className="w-10 h-10 rounded-full object-cover border border-emerald-300 shrink-0"
+                            name={student.name}
+                            size="md"
+                            borderClassName="border border-emerald-300 shrink-0"
                           />
                           <div className="min-w-0">
                             <span className="font-bold text-slate-900 block truncate">

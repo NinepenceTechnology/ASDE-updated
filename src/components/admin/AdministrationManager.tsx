@@ -18,6 +18,7 @@ import {
   Layers,
   Sparkles,
 } from 'lucide-react';
+import { UserPhoto } from '../common/UserPhoto';
 
 export const AdministrationManager: React.FC = () => {
   const { staffUsers, updateStaffPermissions, students, classes, invoices, teachers, courses } = useApp();
@@ -154,10 +155,11 @@ export const AdministrationManager: React.FC = () => {
                   }`}
                 >
                   <div className="flex items-center gap-3">
-                    <img
+                    <UserPhoto
                       src={user.avatar}
-                      alt={user.name}
-                      className="w-12 h-12 rounded-xl object-cover border border-slate-200"
+                      name={user.name}
+                      size="lg"
+                      borderClassName="border border-slate-200 rounded-xl"
                     />
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-1">
@@ -181,10 +183,11 @@ export const AdministrationManager: React.FC = () => {
           <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200">
               <div className="flex items-center gap-3">
-                <img
+                <UserPhoto
                   src={selectedUser.avatar}
-                  alt={selectedUser.name}
-                  className="w-12 h-12 rounded-xl object-cover border border-indigo-200"
+                  name={selectedUser.name}
+                  size="lg"
+                  borderClassName="border border-indigo-200 rounded-xl"
                 />
                 <div>
                   <h3 className="font-bold text-slate-900 text-base">{selectedUser.name}</h3>
@@ -429,12 +432,12 @@ export const AdministrationManager: React.FC = () => {
                     <tbody className="divide-y divide-slate-200">
                       {students.map((stu) => {
                         const latestGrade = stu.grades[0] || {
-                          speaking: 85,
-                          listening: 82,
-                          writing: 80,
-                          reading: 84,
-                          overall: 83,
-                          feedback: 'Excelente engajamento e fluência contínua.',
+                          speaking: 0,
+                          listening: 0,
+                          writing: 0,
+                          reading: 0,
+                          overall: 0,
+                          teacherFeedback: 'Sem avaliações lançadas ainda.',
                         };
                         return (
                           <tr key={stu.id} className="bg-white">
@@ -448,7 +451,7 @@ export const AdministrationManager: React.FC = () => {
                             <td className="p-3 font-bold text-indigo-700">{latestGrade.listening}/100</td>
                             <td className="p-3 font-bold text-indigo-700">{latestGrade.writing}/100</td>
                             <td className="p-3 font-black text-emerald-700">{latestGrade.overall}/100</td>
-                            <td className="p-3 text-slate-500 max-w-xs truncate">{latestGrade.feedback}</td>
+                            <td className="p-3 text-slate-500 max-w-xs truncate">{latestGrade.teacherFeedback}</td>
                           </tr>
                         );
                       })}
@@ -485,7 +488,7 @@ export const AdministrationManager: React.FC = () => {
                     <tbody className="divide-y divide-slate-200">
                       {invoices.map((inv) => (
                         <tr key={inv.id} className={inv.status === 'overdue' ? 'bg-rose-50/40' : 'bg-white'}>
-                          <td className="p-3 font-mono font-bold text-slate-700">{inv.invoiceNumber}</td>
+                          <td className="p-3 font-mono font-bold text-slate-700">{inv.id.toUpperCase()}</td>
                           <td className="p-3 font-semibold text-slate-900">{inv.studentName}</td>
                           <td className="p-3 text-slate-600">{inv.dueDate}</td>
                           <td className="p-3 font-bold text-slate-900">{inv.amount.toLocaleString('pt-PT', { minimumFractionDigits: 2 })} MT</td>
@@ -549,7 +552,7 @@ export const AdministrationManager: React.FC = () => {
 
             {/* Timbre Footer */}
             <div className="pt-6 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-400">
-              <span>Centro de formação Professional ASDE • CNPJ 42.180.912/0001-94</span>
+              <span>Centro de Formação Profissional ASDE • NUIT 401953728 • Beira, Moçambique</span>
               <span>Coordenação Geral & Secretaria Acadêmica</span>
             </div>
           </div>

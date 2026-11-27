@@ -15,6 +15,7 @@ import {
   RotateCcw,
   Layers,
   Mic,
+  Lock,
 } from 'lucide-react';
 
 interface GrammarQuestion {
@@ -32,7 +33,7 @@ const GRAMMAR_DRILLS: GrammarQuestion[] = [
     id: 'g-1',
     topic: 'Present Perfect vs. Past Simple',
     question: 'Escolha a forma verbal correta para expressar uma ação concluída com tempo definido no passado:',
-    sentenceWithBlank: 'Lucas _____ to London last summer to attend an international seminar.',
+    sentenceWithBlank: 'Mariana _____ to London last summer to attend an international seminar.',
     options: ['has gone', 'went', 'have went', 'was going'],
     correctAnswer: 'went',
     explanation: 'Usamos o Past Simple ("went") porque o adjunto temporal "last summer" especifica um momento concluído no passado.',
@@ -165,7 +166,8 @@ const PRONUNCIATION_DRILLS: PronunciationDrill[] = [
 ];
 
 export const PracticalExercises: React.FC = () => {
-  const { activeStudent, completeStudentLesson } = useApp();
+  const { activeStudent, studentAuth, setPortalGateOpen, completeStudentLesson } = useApp();
+  const isUnlocked = Boolean(studentAuth?.isEnrolledCode);
 
   const [activeSection, setActiveSection] = useState<'grammar' | 'vocab' | 'pronunciation'>('grammar');
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, string>>({});
@@ -277,9 +279,38 @@ export const PracticalExercises: React.FC = () => {
 
           <div className="space-y-4">
             {GRAMMAR_DRILLS.map((drill, idx) => {
+              const locked = !isUnlocked && idx >= 2;
               const isChecked = submitted[drill.id];
               const selected = selectedAnswers[drill.id];
               const isCorrect = selected === drill.correctAnswer;
+
+              if (locked) {
+                return (
+                  <div
+                    key={drill.id}
+                    className="bg-slate-50 rounded-2xl border border-slate-200 p-5 flex items-center justify-between gap-3"
+                  >
+                    <div className="flex items-center gap-3">
+                      <Lock className="w-5 h-5 text-amber-600 shrink-0" />
+                      <div>
+                        <span className="font-bold text-xs text-slate-900 block">
+                          Questão {idx + 1} • {drill.topic}
+                        </span>
+                        <span className="text-[11px] text-slate-500">
+                          Desbloqueie com o seu código de aluno (Número-Turma-Nível)
+                        </span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setPortalGateOpen(true)}
+                      className="px-3.5 py-2 rounded-xl bg-emerald-700 text-white font-bold text-xs cursor-pointer shrink-0"
+                    >
+                      Desbloquear
+                    </button>
+                  </div>
+                );
+              }
 
               return (
                 <div

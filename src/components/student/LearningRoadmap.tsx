@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { AppLesson, AppUnit, QuizQuestion, CEFR_IELTS_MAP, CEFRLevel } from '../../types';
 import { playEnglishAudio } from '../../utils/speech';
+import { UserPhoto } from '../common/UserPhoto';
 import confetti from 'canvas-confetti';
 import {
   CheckCircle2,
@@ -34,7 +35,7 @@ const LEVEL_RANK: Record<CEFRLevel, number> = {
 };
 
 export const LearningRoadmap: React.FC = () => {
-  const { units, activeStudent, completeStudentLesson } = useApp();
+  const { units, activeStudent, studentAuth, setPortalGateOpen, completeStudentLesson } = useApp();
 
   const [activeLesson, setActiveLesson] = useState<AppLesson | null>(null);
   const [currentStep, setCurrentStep] = useState<number>(0); // 0: Video, 1: Vocab, 2: Grammar & Dialogue, 3: Quiz
@@ -45,19 +46,14 @@ export const LearningRoadmap: React.FC = () => {
   const [unlockedPreviews, setUnlockedPreviews] = useState<Record<string, boolean>>({});
 
   const completedLessonIds = activeStudent.appProgress.completedLessonIds || [];
-  const studentRank = LEVEL_RANK[activeStudent.level] || 3;
+  const isEnrolled = Boolean(studentAuth?.isEnrolledCode);
+  const studentRank = isEnrolled ? 6 : 1;
   const studentLevelInfo = CEFR_IELTS_MAP[activeStudent.level] || CEFR_IELTS_MAP['B1'];
 
   const handleStartLesson = (lesson: AppLesson, isLocked: boolean) => {
     if (isLocked && !unlockedPreviews[lesson.id]) {
-      const confirmUnlock = window.confirm(
-        `Esta lição pertence ao Nível ${lesson.level} (${CEFR_IELTS_MAP[lesson.level]?.name}). Como aluno do Nível ${activeStudent.level}, você gostaria de liberar acesso para praticar antecipadamente?`
-      );
-      if (confirmUnlock) {
-        setUnlockedPreviews((prev) => ({ ...prev, [lesson.id]: true }));
-      } else {
-        return;
-      }
+      setPortalGateOpen(true);
+      return;
     }
 
     setActiveLesson(lesson);
@@ -88,10 +84,11 @@ export const LearningRoadmap: React.FC = () => {
       {/* Student Top Bar Summary with Green Theme */}
       <div className="bg-gradient-to-r from-emerald-950 via-teal-950 to-slate-900 rounded-2xl p-5 text-white shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 border border-emerald-800/40">
         <div className="flex items-center gap-3.5">
-          <img
+          <UserPhoto
             src={activeStudent.avatar}
-            alt={activeStudent.name}
-            className="w-14 h-14 rounded-full object-cover border-2 border-emerald-400 shadow-md"
+            name={activeStudent.name}
+            size="lg"
+            borderClassName="border-2 border-emerald-400 shadow-md"
           />
           <div>
             <div className="flex items-center gap-2">
@@ -101,11 +98,15 @@ export const LearningRoadmap: React.FC = () => {
               </span>
             </div>
             <p className="text-xs text-emerald-200">
-              Turma: {activeStudent.className} • Centro de Formação Profissional ASDE
+              Turma: {activeStudent.className} • CFPA
             </p>
             <div className="flex items-center gap-2 mt-1 text-[11px] text-emerald-300/80 font-medium">
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Acesso total liberado para o nível matriculado ({studentLevelInfo.name})</span>
+              <span>
+                {isEnrolled
+                  ? "Acesso ilimitado ao LET'S PRACTICE ativo"
+                  : 'Pré-visualização (inscreva-se ou insira código Número-Turma-Nível para acesso ilimitado)'}
+              </span>
             </div>
           </div>
         </div>
@@ -183,9 +184,9 @@ export const LearningRoadmap: React.FC = () => {
 
       {/* Units Roadmap */}
       <div className="space-y-6">
-        {units.map((unit) => {
+        {units.map((unit, uIdx) => {
           const unitRank = LEVEL_RANK[unit.level] || 1;
-          const hasTotalAccess = unitRank <= studentRank;
+          const hasTotalAccess = isEnrolled || uIdx === 0;
           const unitLevelInfo = CEFR_IELTS_MAP[unit.level];
 
           const unitCompletedLessons = unit.lessons.filter((l) =>
@@ -228,11 +229,11 @@ export const LearningRoadmap: React.FC = () => {
                     </span>
                     {hasTotalAccess ? (
                       <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 flex items-center gap-1 border border-emerald-200">
-                        <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Acesso Total Liberado
+                        <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Acesso Liberado
                       </span>
                     ) : (
                       <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 flex items-center gap-1 border border-amber-200">
-                        <Lock className="w-3 h-3 text-amber-700" /> Nível Avançado (Pré-visualização liberada)
+                        <Lock className="w-3 h-3 text-amber-700" /> Desbloquear com Código do Aluno
                       </span>
                     )}
                     <span className="text-xs text-slate-500 font-semibold">
@@ -263,7 +264,7 @@ export const LearningRoadmap: React.FC = () => {
               <div className="p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
                 {unit.lessons.map((les, idx) => {
                   const isDone = completedLessonIds.includes(les.id);
-                  const isLocked = !hasTotalAccess;
+                  const isLocked = !isEnrolled && !(uIdx === 0 && idx === 0);
                   const isUnlockedManually = !!unlockedPreviews[les.id];
 
                   return (

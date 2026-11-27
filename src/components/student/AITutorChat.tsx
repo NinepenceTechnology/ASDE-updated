@@ -127,56 +127,14 @@ export const AITutorChat: React.FC = () => {
     ]);
   };
 
-  const generateAIResponse = (userText: string, scenarioId: string): { text: string; tip?: string; vocab?: string[] } => {
-    const lower = userText.toLowerCase();
-
-    if (scenarioId === 'job_interview') {
-      if (lower.includes('background') || lower.includes('software') || lower.includes('experience')) {
-        return {
-          text: "That sounds very impressive! Could you describe a challenging project you handled and how you overcame the obstacles?",
-          tip: "Excelente uso de vocabulário profissional! Ao responder, use o método STAR (Situation, Task, Action, Result).",
-          vocab: ['Overcome', 'Obstacle', 'Milestone', 'Collaborate'],
-        };
-      }
-      return {
-        text: "Thank you for sharing that. Where do you see yourself professionally in the next three to five years?",
-        tip: "Lembre-se de usar tempos futuros como 'I aim to...' ou 'I intend to expand my skillset'.",
-        vocab: ['Long-term vision', 'Leadership role', 'Professional growth'],
-      };
-    }
-
-    if (scenarioId === 'airport') {
-      return {
-        text: "Understood. Where will you be staying during your visit, and do you have a return ticket booked?",
-        tip: "Para responder sobre estadia, diga: 'I am staying at [Hotel/Airbnb] in downtown...'",
-        vocab: ['Accommodation', 'Itinerary', 'Boarding pass', 'Luggage'],
-      };
-    }
-
-    if (scenarioId === 'restaurant') {
-      return {
-        text: "Right away! Tonight our chef recommends the grilled salmon with roasted vegetables. Would you like that, or do you have any allergies?",
-        tip: "Para fazer o pedido de forma natural e polida, use 'Could I please have...' ou 'I will go with the...'",
-        vocab: ['Appetizer', 'Side dish', 'Beverage', 'Medium rare'],
-      };
-    }
-
-    // Default small talk
-    return {
-      text: "That sounds wonderful! I really enjoy that kind of activity too. What do you enjoy doing most in your free time?",
-      tip: "Você pode responder usando 'I am really into...' ou 'In my spare time, I usually...'",
-      vocab: ['Leisure time', 'Passionate about', 'Unwind', 'Recharge'],
-    };
-  };
-
-  const handleSendMessage = (textToSend?: string) => {
-    const msgText = textToSend || inputText;
-    if (!msgText.trim()) return;
+  const handleSendMessage = async (textToSend?: string) => {
+    const msgText = (textToSend || inputText).trim();
+    if (!msgText || isTyping) return;
 
     const userMsg: AIChatMessage = {
       id: `user-${Date.now()}`,
       sender: 'user',
-      text: msgText.trim(),
+      text: msgText,
       timestamp: new Date().toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' }),
     };
 
@@ -184,25 +142,45 @@ export const AITutorChat: React.FC = () => {
     setInputText('');
     setIsTyping(true);
 
-    // Simulate AI reflection & generation
-    setTimeout(() => {
-      const responseData = generateAIResponse(msgText, selectedScenario.id);
+    try {
+      const res = await fetch('/api/ai/tutor-chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: msgText,
+          scenarioId: selectedScenario.id,
+          scenarioRole: selectedScenario.role,
+          studentLevel: activeStudent.level,
+        }),
+      });
+
+      if (!res.ok) throw new Error('Tutor API error');
+      const data = await res.json();
+
       const aiMsg: AIChatMessage = {
         id: `ai-${Date.now()}`,
         sender: 'ai',
-        text: responseData.text,
+        text: data.reply || "That's interesting! Tell me more about your perspective in English.",
         timestamp: new Date().toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' }),
-        grammarTip: responseData.tip,
-        vocabularyBoost: responseData.vocab,
+        grammarTip: data.grammarTip,
+        vocabularyBoost: Array.isArray(data.vocabularyBoost) ? data.vocabularyBoost : undefined,
       };
-
       setMessages((prev) => [...prev, aiMsg]);
+    } catch {
+      const aiMsg: AIChatMessage = {
+        id: `ai-${Date.now()}`,
+        sender: 'ai',
+        text: 'Thank you! Could you explain that point with one more detail or example?',
+        timestamp: new Date().toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' }),
+        grammarTip: 'Pratique frases completas (Sujeito + Verbo + Complemento) para desenvolver fluência.',
+        vocabularyBoost: ['Elaborate', 'Moreover', 'Specifically'],
+      };
+      setMessages((prev) => [...prev, aiMsg]);
+    } finally {
       setIsTyping(false);
-
-      // Reward XP after every few exchanges
       const newCount = exchangeCount + 1;
       setExchangeCount(newCount);
-      if (newCount % 2 === 0) {
+      if (newCount % 2 === 0 && activeStudent.id !== 'guest') {
         completeStudentLesson(activeStudent.id, `ai-tutor-${Date.now()}`, 30);
         confetti({
           particleCount: 40,
@@ -210,7 +188,7 @@ export const AITutorChat: React.FC = () => {
           origin: { y: 0.7 },
         });
       }
-    }, 1000);
+    }
   };
 
   return (

@@ -109,35 +109,35 @@ export const SchoolHub: React.FC = () => {
           <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100 space-y-2 text-xs">
             <div className="flex justify-between items-center">
               <span className="font-extrabold text-slate-900 text-sm">
-                {studentClass?.name || 'Turma Regular'}
+                {studentClass?.name || 'Sem turma selecionada'}
               </span>
               <span className="px-2 py-0.5 rounded font-bold bg-emerald-100 text-emerald-800 text-[10px]">
-                {studentClass?.level}
+                {studentClass?.level || activeStudent.level}
               </span>
             </div>
 
             <div className="space-y-1 text-slate-600">
               <div className="flex items-center gap-1.5">
                 <Clock className="w-3.5 h-3.5 text-slate-400" />
-                <span>{studentClass?.schedule || 'Segunda e Quarta, 19:00 - 20:30'}</span>
+                <span>{studentClass?.schedule || 'Escolha uma turma em Cursos em Aberto'}</span>
               </div>
               <div className="flex items-center gap-1.5">
                 <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                <span>{studentClass?.room || 'Sala 102 - Speaking Hub'}</span>
+                <span>{studentClass?.room || 'Presencial & Online'}</span>
               </div>
               <div className="flex items-center gap-1.5">
                 <User className="w-3.5 h-3.5 text-slate-400" />
-                <span>Professor(a): <strong>{studentTeacher?.name || 'Teacher Sarah'}</strong></span>
+                <span>Professor(a): <strong>{studentTeacher?.name || 'Docente CFPA'}</strong></span>
               </div>
             </div>
 
             <button
               type="button"
-              onClick={() => openVideoRoom(studentClass?.id || 'cls-1', 'student')}
+              onClick={() => openVideoRoom(studentClass?.id || classes[0]?.id || 'cls-ielts-08', 'student')}
               className="w-full mt-2 py-2 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs shadow-xs transition flex items-center justify-center gap-2 cursor-pointer"
             >
               <Video className="w-4 h-4 text-emerald-200" />
-              <span>Entrar na Aula ao Vivo (Chamada de Vídeo)</span>
+              <span>Entrar no Video Call da Turma</span>
             </button>
           </div>
         </div>

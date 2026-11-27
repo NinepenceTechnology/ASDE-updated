@@ -14,6 +14,7 @@ import {
   ClipboardList,
   GraduationCap,
 } from 'lucide-react';
+import { UserPhoto } from '../common/UserPhoto';
 
 export const ClassesManager: React.FC = () => {
   const {
@@ -61,6 +62,7 @@ export const ClassesManager: React.FC = () => {
       capacity: Number(newClass.capacity) || 12,
       currentUnit: newClass.currentUnit,
       status: newClass.status,
+      videoCallActive: true,
     });
 
     setIsModalOpen(false);
@@ -134,6 +136,12 @@ export const ClassesManager: React.FC = () => {
                       >
                         {cls.modality}
                       </span>
+                      {cls.videoCallActive !== false && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 flex items-center gap-1">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse" />
+                          Video Call Ativo
+                        </span>
+                      )}
                     </div>
                     <h2 className="text-base font-bold text-slate-900 leading-snug">
                       {cls.name}
@@ -191,11 +199,12 @@ export const ClassesManager: React.FC = () => {
                 <div className="flex items-center gap-2">
                   <div className="flex -space-x-1.5">
                     {classStudents.slice(0, 3).map((st) => (
-                      <img
+                      <UserPhoto
                         key={st.id}
                         src={st.avatar}
-                        alt={st.name}
-                        className="w-6 h-6 rounded-full border-2 border-white object-cover"
+                        name={st.name}
+                        size="xs"
+                        borderClassName="border-2 border-white"
                       />
                     ))}
                   </div>
@@ -275,14 +284,19 @@ export const ClassesManager: React.FC = () => {
                         className="py-3 flex items-center justify-between hover:bg-slate-50 px-2 rounded-lg"
                       >
                         <div className="flex items-center gap-3">
-                          <img
+                          <UserPhoto
                             src={st.avatar}
-                            alt={st.name}
-                            className="w-8 h-8 rounded-full object-cover border border-slate-200"
+                            name={st.name}
+                            size="sm"
                           />
                           <div>
                             <span className="font-bold text-slate-800 block">{st.name}</span>
-                            <span className="text-[11px] text-slate-400">{st.email}</span>
+                            <span className="text-[11px] text-emerald-700 font-mono font-bold block">
+                              Código: {st.enrollmentCode}
+                            </span>
+                            {st.phone && (
+                              <span className="text-[10px] text-slate-400">{st.phone}</span>
+                            )}
                           </div>
                         </div>
 

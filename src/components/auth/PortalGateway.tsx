@@ -45,6 +45,10 @@ export const PortalGateway: React.FC<PortalGatewayProps> = ({ onClose }) => {
     authenticateStudentCode,
     startStudentTrial,
     registerStudentProfile,
+    openVideoRoom,
+    setViewMode,
+    setStudentTab,
+    classes,
     cfpAuth,
     studentAuth,
   } = useApp();
@@ -52,8 +56,16 @@ export const PortalGateway: React.FC<PortalGatewayProps> = ({ onClose }) => {
   // Navigation tab for the initial screen: 'access' | 'profile' | 'banking' | 'courses' | 'contacts'
   const [activeTab, setActiveTab] = useState<'access' | 'profile' | 'banking' | 'courses' | 'contacts'>('access');
 
-  // Sub-views for login/register flows
-  const [subView, setSubView] = useState<'none' | 'cfp_login' | 'student_login' | 'student_register'>('none');
+  // Sub-views for login/register/open courses flows
+  const [subView, setSubView] = useState<
+    'none' | 'cfp_login' | 'open_courses' | 'student_login' | 'student_register' | 'enrollment_success'
+  >('none');
+
+  // Accordion states inside CURSOS EM ABERTO
+  const [expandedCourseMenu, setExpandedCourseMenu] = useState<'ielts' | 'kids' | 'outros' | null>('ielts');
+
+  // Selected Turma ID for registration
+  const [selectedClassId, setSelectedClassId] = useState<string>(classes[0]?.id || 'cls-ielts-08');
 
   // CFP Code State
   const [cfpCodeInput, setCfpCodeInput] = useState('');
@@ -69,10 +81,22 @@ export const PortalGateway: React.FC<PortalGatewayProps> = ({ onClose }) => {
   // Student Registration State
   const [registerData, setRegisterData] = useState({
     name: '',
-    level: 'A1' as CEFRLevel,
+    phone: '',
+    level: 'B1' as CEFRLevel,
     avatar: '',
-    enrollmentCode: '',
+    modality: 'Presencial' as 'Presencial' | 'Online Ao Vivo',
   });
+
+  // Generated enrollment badge after submitting registration
+  const [enrolledResult, setEnrolledResult] = useState<{
+    code: string;
+    studentName: string;
+    classId: string;
+    className: string;
+    schedule: string;
+  } | null>(null);
+
+  const selectedClass = classes.find((c) => c.id === selectedClassId) || classes[0];
 
   const handleCopy = (text: string, id: string) => {
     navigator.clipboard.writeText(text);
@@ -107,18 +131,46 @@ export const PortalGateway: React.FC<PortalGatewayProps> = ({ onClose }) => {
     if (onClose) onClose();
   };
 
+  const handleSelectScheduleToEnroll = (classId: string) => {
+    const cls = classes.find((c) => c.id === classId);
+    setSelectedClassId(classId);
+    setRegisterData((prev) => ({
+      ...prev,
+      level: cls?.level || prev.level,
+      modality: cls?.modality === 'Online Ao Vivo' ? 'Online Ao Vivo' : 'Presencial',
+    }));
+    setSubView('student_register');
+  };
+
   const handleRegisterSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!registerData.name.trim()) return;
+    if (!registerData.name.trim() || !selectedClass) return;
 
-    registerStudentProfile({
+    const tuition =
+      registerData.modality === 'Online Ao Vivo'
+        ? selectedClass.tuitionOnlineMT || selectedClass.tuitionPresencialMT || 2000
+        : selectedClass.tuitionPresencialMT || 1500;
+
+    const res = registerStudentProfile({
       name: registerData.name,
+      phone: registerData.phone,
       avatar: registerData.avatar,
       level: registerData.level,
-      enrollmentCode: registerData.enrollmentCode,
+      classId: selectedClass.id,
+      modality: selectedClass.modality === 'Presencial' ? 'Presencial' : registerData.modality,
+      registrationFeeMT: selectedClass.registrationFeeMT,
+      tuitionValue: tuition,
+      forceNew: true,
     });
 
-    if (onClose) onClose();
+    setEnrolledResult({
+      code: res.enrollmentCode,
+      studentName: res.student.name,
+      classId: selectedClass.id,
+      className: selectedClass.name,
+      schedule: selectedClass.schedule,
+    });
+    setSubView('enrollment_success');
   };
 
   const canDismiss = Boolean(cfpAuth || (studentAuth && studentAuth.isAuthenticated));
@@ -165,7 +217,7 @@ export const PortalGateway: React.FC<PortalGatewayProps> = ({ onClose }) => {
               </p>
 
               <p className="text-[11px] sm:text-xs text-emerald-100/75 max-w-2xl">
-                Sistema Integrado de Gestão Acadêmica, Secretaria Digital e Aplicativo de Ensino de Língua Inglesa & Formações Profissionais Técnicas.
+                Gestão Acadêmica, Cursos em Aberto & Formação em Língua Inglesa.
               </p>
             </div>
           </div>
@@ -174,15 +226,23 @@ export const PortalGateway: React.FC<PortalGatewayProps> = ({ onClose }) => {
           {subView !== 'none' && (
             <div className="mt-4 pt-3 border-t border-emerald-800/80 flex items-center justify-between">
               <button
-                onClick={() => setSubView('none')}
+                onClick={() => {
+                  if (subView === 'student_register' || subView === 'student_login') {
+                    setSubView('open_courses');
+                  } else {
+                    setSubView('none');
+                  }
+                }}
                 className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-300 hover:text-white px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 transition cursor-pointer"
               >
-                ← Voltar ao Ecrã Inicial
+                ← {subView === 'student_register' || subView === 'student_login' ? 'Voltar aos Cursos em Aberto' : 'Voltar ao Ecrã Inicial'}
               </button>
               <span className="text-xs font-bold text-emerald-200">
                 {subView === 'cfp_login' && 'Autenticação CFP - ASDE'}
-                {subView === 'student_login' && 'Acesso do Formando'}
-                {subView === 'student_register' && 'Novo Cadastro de Formando'}
+                {subView === 'open_courses' && 'CURSOS EM ABERTO • Turmas & Let’s Practice'}
+                {subView === 'student_login' && "0. LET'S PRACTICE"}
+                {subView === 'student_register' && 'Inscrição na Turma'}
+                {subView === 'enrollment_success' && 'Matrícula Gerada'}
               </span>
             </div>
           )}
@@ -318,10 +378,10 @@ export const PortalGateway: React.FC<PortalGatewayProps> = ({ onClose }) => {
                   </div>
                 </button>
 
-                {/* Door 2: FORMANDO */}
+                {/* Door 2: CURSOS EM ABERTO */}
                 <button
                   id="btn-portal-formando"
-                  onClick={() => setSubView('student_login')}
+                  onClick={() => setSubView('open_courses')}
                   className="group p-6 rounded-3xl border-2 border-teal-600/40 hover:border-teal-600 bg-gradient-to-br from-teal-50/80 via-white to-emerald-50/40 hover:shadow-xl transition-all text-left flex flex-col justify-between cursor-pointer"
                 >
                   <div className="space-y-4">
@@ -330,28 +390,28 @@ export const PortalGateway: React.FC<PortalGatewayProps> = ({ onClose }) => {
                         <GraduationCap className="w-7 h-7" />
                       </div>
                       <span className="px-3 py-1 rounded-full bg-teal-100 text-teal-800 text-[11px] font-black uppercase">
-                        Aplicativo do Aluno
+                        Turmas & Prática
                       </span>
                     </div>
 
                     <div>
                       <h3 className="font-black text-slate-900 text-xl group-hover:text-teal-900 transition-colors">
-                        FORMANDO
+                        CURSOS EM ABERTO
                       </h3>
                       <p className="text-xs text-slate-600 mt-1.5 leading-relaxed">
-                        Ambiente do estudante com <strong>Aulas de Inglês A1 a C2</strong>, <strong>Speech Lab</strong> de pronúncia por inteligência artificial, <strong>Chatbot Tutor IA</strong>, simuladores de conversação, pódio e boletim de notas oficial.
+                        <strong>0. LET'S PRACTICE</strong> • <strong>IELTS</strong> • <strong>Inglês para Crianças</strong> • <strong>Entrevistas & Negócios</strong> • <strong>English for Work</strong> • <strong>Outros Cursos</strong>.
                       </p>
                     </div>
 
                     <div className="flex flex-wrap gap-1.5 pt-1">
                       <span className="text-[10px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md font-semibold">
-                        Aulas Interativas
+                        Inscrição Online
                       </span>
                       <span className="text-[10px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md font-semibold">
-                        Speech Lab IA
+                        Video Call por Turma
                       </span>
                       <span className="text-[10px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md font-semibold">
-                        7 Dias Grátis ou Matrícula
+                        Código Número-Turma-Nível
                       </span>
                     </div>
                   </div>
@@ -359,7 +419,7 @@ export const PortalGateway: React.FC<PortalGatewayProps> = ({ onClose }) => {
                   <div className="mt-6 pt-4 border-t border-teal-200/80 flex items-center justify-between text-xs font-extrabold text-teal-800 group-hover:text-teal-950">
                     <span className="flex items-center gap-1.5">
                       <Sparkles className="w-4 h-4 text-teal-600" />
-                      Aceder ao App de Inglês
+                      Ver Cursos & Entrar
                     </span>
                     <ArrowRight className="w-4 h-4 group-hover:translate-x-1.5 transition-transform" />
                   </div>
@@ -833,7 +893,7 @@ export const PortalGateway: React.FC<PortalGatewayProps> = ({ onClose }) => {
                     <KeyRound className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
                       type="password"
-                      placeholder="Ex: ASDE-CEO-2025 ou seu código"
+                      placeholder="Digite o código da sua função"
                       value={cfpCodeInput}
                       onChange={(e) => setCfpCodeInput(e.target.value)}
                       required
@@ -857,20 +917,294 @@ export const PortalGateway: React.FC<PortalGatewayProps> = ({ onClose }) => {
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </form>
+            </div>
+          )}
 
-              <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 text-center space-y-1">
-                <span className="text-xs font-bold text-slate-700 block">
-                  Área Exclusiva para Colaboradores
-                </span>
-                <p className="text-[11px] text-slate-500">
-                  Dúvidas sobre o seu código de acesso? Contacte a Direção do CFPA na Beira.
-                </p>
+          {/* ======================================================== */}
+          {/* SUBVIEW: CURSOS EM ABERTO (SUBMENU 0..5 + TURMAS) */}
+          {/* ======================================================== */}
+          {subView === 'open_courses' && (
+            <div className="space-y-3 animate-in fade-in">
+              {/* 0. LET'S PRACTICE */}
+              <div className="rounded-2xl border-2 border-emerald-500 bg-gradient-to-r from-emerald-900 to-teal-900 text-white p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg">
+                <div className="flex items-center gap-3">
+                  <div className="w-11 h-11 rounded-xl bg-emerald-500 text-slate-950 flex items-center justify-center font-black text-base shrink-0">
+                    0
+                  </div>
+                  <div>
+                    <h3 className="font-black text-base tracking-tight">0. LET'S PRACTICE</h3>
+                    <p className="text-[11px] text-emerald-200">
+                      Área interativa • Speech Lab • Exercícios • Video Call • Código do Aluno
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setSubView('student_login')}
+                    className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs transition cursor-pointer flex items-center gap-1.5"
+                  >
+                    <KeyRound className="w-3.5 h-3.5" />
+                    <span>Entrar com Código</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleTrialClick}
+                    className="px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold text-xs transition cursor-pointer"
+                  >
+                    Prática Livre
+                  </button>
+                </div>
+              </div>
+
+              {/* 1. CURSO DE INGLÊS INTENSIVO MODELO IELTS */}
+              <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs">
+                <button
+                  type="button"
+                  onClick={() => setExpandedCourseMenu(expandedCourseMenu === 'ielts' ? null : 'ielts')}
+                  className="w-full p-4 flex items-center justify-between gap-3 text-left hover:bg-emerald-50/40 transition cursor-pointer"
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-900 flex items-center justify-center font-black text-sm shrink-0">
+                      1
+                    </span>
+                    <div>
+                      <h4 className="font-black text-sm text-slate-900">
+                        1. CURSO DE INGLÊS INTENSIVO MODELO IELTS - Baseado na Fala
+                      </h4>
+                      <div className="flex flex-wrap gap-1.5 mt-1 text-[10px] font-bold">
+                        <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">
+                          Modelo Híbrido (Presencial e Online)
+                        </span>
+                        <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-900">
+                          500 MT Inscrição
+                        </span>
+                        <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-800">
+                          1.500 MT Presencial • 2.000 MT Online
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  <ChevronRight className={`w-5 h-5 text-slate-400 transition-transform ${expandedCourseMenu === 'ielts' ? 'rotate-90 text-emerald-700' : ''}`} />
+                </button>
+
+                {expandedCourseMenu === 'ielts' && (
+                  <div className="px-4 pb-4 pt-2 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-slate-50/70">
+                    {classes
+                      .filter((c) => c.courseCategory === 'ielts')
+                      .map((cls) => (
+                        <button
+                          key={cls.id}
+                          type="button"
+                          onClick={() => handleSelectScheduleToEnroll(cls.id)}
+                          className="p-3 rounded-xl bg-white border border-emerald-200 hover:border-emerald-600 hover:shadow-md transition text-left cursor-pointer space-y-1.5"
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-black text-emerald-900 flex items-center gap-1">
+                              <Clock className="w-3.5 h-3.5 text-emerald-600" />
+                              {cls.schedule}
+                            </span>
+                            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 font-bold">
+                              {cls.code}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between text-[10px] text-slate-500">
+                            <span>{cls.currentEnrollments} inscritos</span>
+                            <span className="text-emerald-700 font-bold">Video Call Ativo</span>
+                          </div>
+                          <div className="text-[11px] font-black text-emerald-700 flex items-center gap-1 pt-0.5">
+                            <span>Inscrever nesta turma</span>
+                            <ArrowRight className="w-3 h-3" />
+                          </div>
+                        </button>
+                      ))}
+                  </div>
+                )}
+              </div>
+
+              {/* 2. CURSO DE INGLÊS PARA CRIANÇAS */}
+              <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs">
+                <button
+                  type="button"
+                  onClick={() => setExpandedCourseMenu(expandedCourseMenu === 'kids' ? null : 'kids')}
+                  className="w-full p-4 flex items-center justify-between gap-3 text-left hover:bg-emerald-50/40 transition cursor-pointer"
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="w-9 h-9 rounded-xl bg-teal-100 text-teal-900 flex items-center justify-center font-black text-sm shrink-0">
+                      2
+                    </span>
+                    <div>
+                      <h4 className="font-black text-sm text-slate-900">
+                        2. CURSO DE INGLÊS PARA CRIANÇAS
+                      </h4>
+                      <div className="flex flex-wrap gap-1.5 mt-1 text-[10px] font-bold">
+                        <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-900">
+                          350 MT Inscrição
+                        </span>
+                        <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                          2 Horários Disponíveis
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  <ChevronRight className={`w-5 h-5 text-slate-400 transition-transform ${expandedCourseMenu === 'kids' ? 'rotate-90 text-emerald-700' : ''}`} />
+                </button>
+
+                {expandedCourseMenu === 'kids' && (
+                  <div className="px-4 pb-4 pt-2 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-2.5 bg-slate-50/70">
+                    {classes
+                      .filter((c) => c.courseCategory === 'kids')
+                      .map((cls) => (
+                        <button
+                          key={cls.id}
+                          type="button"
+                          onClick={() => handleSelectScheduleToEnroll(cls.id)}
+                          className="p-3 rounded-xl bg-white border border-teal-200 hover:border-teal-600 hover:shadow-md transition text-left cursor-pointer space-y-1.5"
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-black text-teal-900 flex items-center gap-1">
+                              <Clock className="w-3.5 h-3.5 text-teal-600" />
+                              {cls.schedule}
+                            </span>
+                            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-teal-50 text-teal-800 font-bold">
+                              {cls.code}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between text-[10px] text-slate-500">
+                            <span>{cls.currentEnrollments} inscritos • 350 MT inscrição</span>
+                            <span className="text-emerald-700 font-bold">Video Call Ativo</span>
+                          </div>
+                          <div className="text-[11px] font-black text-teal-700 flex items-center gap-1 pt-0.5">
+                            <span>Inscrever nesta turma</span>
+                            <ArrowRight className="w-3 h-3" />
+                          </div>
+                        </button>
+                      ))}
+                  </div>
+                )}
+              </div>
+
+              {/* 3. INGLÊS INTENSIVO PARA ENTREVISTAS, FALA E NEGÓCIOS */}
+              {classes
+                .filter((c) => c.courseCategory === 'business')
+                .map((cls) => (
+                  <button
+                    key={cls.id}
+                    type="button"
+                    onClick={() => handleSelectScheduleToEnroll(cls.id)}
+                    className="w-full p-4 rounded-2xl border border-slate-200 hover:border-emerald-600 bg-white hover:bg-emerald-50/30 flex items-center justify-between gap-3 text-left transition cursor-pointer shadow-xs"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-900 flex items-center justify-center font-black text-sm shrink-0">
+                        3
+                      </span>
+                      <div>
+                        <h4 className="font-black text-sm text-slate-900">
+                          3. INGLÊS INTENSIVO PARA ENTREVISTAS, FALA E NEGÓCIOS
+                        </h4>
+                        <div className="flex flex-wrap items-center gap-2 mt-1 text-[10px] font-bold">
+                          <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-800 flex items-center gap-1">
+                            <Clock className="w-3 h-3 text-emerald-600" />
+                            {cls.schedule}
+                          </span>
+                          <span className="text-emerald-700">Video Call Ativo • {cls.currentEnrollments} inscritos</span>
+                        </div>
+                      </div>
+                    </div>
+                    <span className="px-3 py-1.5 rounded-xl bg-emerald-700 text-white text-xs font-bold shrink-0">
+                      Inscrever
+                    </span>
+                  </button>
+                ))}
+
+              {/* 4. ENGLISH FOR WORK (SPEAKING) */}
+              {classes
+                .filter((c) => c.courseCategory === 'work')
+                .map((cls) => (
+                  <button
+                    key={cls.id}
+                    type="button"
+                    onClick={() => handleSelectScheduleToEnroll(cls.id)}
+                    className="w-full p-4 rounded-2xl border border-slate-200 hover:border-emerald-600 bg-white hover:bg-emerald-50/30 flex items-center justify-between gap-3 text-left transition cursor-pointer shadow-xs"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-900 flex items-center justify-center font-black text-sm shrink-0">
+                        4
+                      </span>
+                      <div>
+                        <h4 className="font-black text-sm text-slate-900">
+                          4. ENGLISH FOR WORK (SPEAKING)
+                        </h4>
+                        <div className="flex flex-wrap items-center gap-2 mt-1 text-[10px] font-bold">
+                          <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-800">
+                            {cls.schedule}
+                          </span>
+                          <span className="text-emerald-700">Video Call Ativo • {cls.currentEnrollments} inscritos</span>
+                        </div>
+                      </div>
+                    </div>
+                    <span className="px-3 py-1.5 rounded-xl bg-emerald-700 text-white text-xs font-bold shrink-0">
+                      Inscrever
+                    </span>
+                  </button>
+                ))}
+
+              {/* 5. OUTROS CURSOS... */}
+              <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs">
+                <button
+                  type="button"
+                  onClick={() => setExpandedCourseMenu(expandedCourseMenu === 'outros' ? null : 'outros')}
+                  className="w-full p-4 flex items-center justify-between gap-3 text-left hover:bg-emerald-50/40 transition cursor-pointer"
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="w-9 h-9 rounded-xl bg-amber-100 text-amber-900 flex items-center justify-center font-black text-sm shrink-0">
+                      5
+                    </span>
+                    <div>
+                      <h4 className="font-black text-sm text-slate-900">
+                        5. OUTROS CURSOS...
+                      </h4>
+                      <span className="text-[11px] text-slate-500">
+                        Explicação 3ª à 6ª Classe • 7ª à 12ª Classe • Exame de Admissão (Matemática, Física e Química)
+                      </span>
+                    </div>
+                  </div>
+                  <ChevronRight className={`w-5 h-5 text-slate-400 transition-transform ${expandedCourseMenu === 'outros' ? 'rotate-90 text-emerald-700' : ''}`} />
+                </button>
+
+                {expandedCourseMenu === 'outros' && (
+                  <div className="px-4 pb-4 pt-2 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-slate-50/70">
+                    {classes
+                      .filter((c) => c.courseCategory === 'outros')
+                      .map((cls) => (
+                        <button
+                          key={cls.id}
+                          type="button"
+                          onClick={() => handleSelectScheduleToEnroll(cls.id)}
+                          className="p-3 rounded-xl bg-white border border-amber-200 hover:border-emerald-600 hover:shadow-md transition text-left cursor-pointer space-y-1.5"
+                        >
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-50 text-amber-900 font-bold">
+                              {cls.code}
+                            </span>
+                            <span className="text-[10px] text-emerald-700 font-bold">Video Call Ativo</span>
+                          </div>
+                          <h5 className="text-xs font-black text-slate-900 leading-snug">{cls.name}</h5>
+                          <div className="text-[10px] text-slate-500">{cls.currentEnrollments} inscritos</div>
+                          <div className="text-[11px] font-black text-emerald-700 flex items-center gap-1">
+                            <span>Inscrever nesta turma</span>
+                            <ArrowRight className="w-3 h-3" />
+                          </div>
+                        </button>
+                      ))}
+                  </div>
+                )}
               </div>
             </div>
           )}
 
           {/* ======================================================== */}
-          {/* SUBVIEW: FORMANDO LOGIN */}
+          {/* SUBVIEW: 0. LET'S PRACTICE LOGIN */}
           {/* ======================================================== */}
           {subView === 'student_login' && (
             <div className="max-w-md mx-auto space-y-5 animate-in fade-in">
@@ -879,23 +1213,23 @@ export const PortalGateway: React.FC<PortalGatewayProps> = ({ onClose }) => {
                   <GraduationCap className="w-7 h-7" />
                 </div>
                 <h2 className="text-lg font-black text-slate-900">
-                  Portal do Formando ASDE
+                  0. LET'S PRACTICE
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Insira o seu número de matrícula ou aceda ao teste de 7 dias grátis:
+                  Código do aluno (Número-Turma-Nível) para acesso ilimitado:
                 </p>
               </div>
 
               <form onSubmit={handleStudentSubmit} className="space-y-4">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                    Número de Inscrição / Matrícula ASDE:
+                    Código de Estudante:
                   </label>
                   <div className="relative">
                     <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
                       type="text"
-                      placeholder="Ex: ASDE-2025-0142"
+                      placeholder="Ex: 001-IELTS08-B1"
                       value={studentCodeInput}
                       onChange={(e) => setStudentCodeInput(e.target.value)}
                       className="w-full pl-10 pr-4 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-hidden focus:ring-2 focus:ring-teal-500 font-mono uppercase tracking-wider"
@@ -915,57 +1249,49 @@ export const PortalGateway: React.FC<PortalGatewayProps> = ({ onClose }) => {
                   className="w-full py-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-sm shadow-md transition cursor-pointer flex items-center justify-center gap-2"
                 >
                   <CheckCircle2 className="w-4 h-4" />
-                  <span>Aceder com Matrícula (Ilimitado)</span>
+                  <span>Desbloquear LET'S PRACTICE</span>
                 </button>
               </form>
 
-              <div className="relative flex py-1 items-center">
-                <div className="grow border-t border-slate-200"></div>
-                <span className="shrink mx-4 text-xs text-slate-400 font-bold uppercase">Ou</span>
-                <div className="grow border-t border-slate-200"></div>
-              </div>
-
-              <div className="space-y-2.5">
+              <div className="space-y-2.5 pt-2 border-t border-slate-100">
                 <button
                   onClick={handleTrialClick}
                   className="w-full py-2.5 px-4 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 font-bold text-xs transition cursor-pointer flex items-center justify-center gap-2"
                 >
                   <Clock className="w-4 h-4 text-amber-600" />
-                  <span>Modo Degustação (7 Dias Grátis)</span>
+                  <span>Prática Livre (Pré-visualização)</span>
                 </button>
 
                 <button
-                  onClick={() => setSubView('student_register')}
+                  onClick={() => setSubView('open_courses')}
                   className="w-full py-2.5 px-4 rounded-xl border border-teal-300 bg-teal-50/60 hover:bg-teal-100 text-teal-900 font-bold text-xs transition cursor-pointer flex items-center justify-center gap-2"
                 >
                   <User className="w-4 h-4 text-teal-700" />
-                  <span>Novo Aluno? Criar Perfil com Foto pela Câmera</span>
+                  <span>Escolher Curso & Fazer Inscrição</span>
                 </button>
               </div>
             </div>
           )}
 
           {/* ======================================================== */}
-          {/* SUBVIEW: STUDENT REGISTER WITH CAMERA PHOTO */}
+          {/* SUBVIEW: STUDENT REGISTER FOR SELECTED TURMA */}
           {/* ======================================================== */}
-          {subView === 'student_register' && (
-            <div className="max-w-md mx-auto space-y-4 animate-in fade-in">
-              <div className="text-center space-y-1">
-                <h2 className="text-lg font-black text-slate-900">
-                  Registo de Perfil de Formando
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Fotografe-se diretamente com a câmera do seu dispositivo para personalizar o seu boletim e pódio.
-                </p>
+          {subView === 'student_register' && selectedClass && (
+            <div className="max-w-lg mx-auto space-y-4 animate-in fade-in">
+              <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="px-2 py-0.5 rounded bg-emerald-700 text-white font-mono text-[10px] font-bold">
+                    Turma: {selectedClass.code}
+                  </span>
+                  <span className="text-[11px] font-bold text-emerald-800">
+                    Inscrição: {selectedClass.registrationFeeMT || 500} MT
+                  </span>
+                </div>
+                <h2 className="text-base font-black text-slate-900">{selectedClass.name}</h2>
+                <p className="text-xs text-slate-600">Horário: {selectedClass.schedule}</p>
               </div>
 
-              <form onSubmit={handleRegisterSubmit} className="space-y-4">
-                <CameraPhotoCapture
-                  currentPhoto={registerData.avatar}
-                  onPhotoCaptured={(photo) => setRegisterData((prev) => ({ ...prev, avatar: photo }))}
-                  label="Fotografia Obrigatória para a Inscrição (Câmera)"
-                />
-
+              <form onSubmit={handleRegisterSubmit} className="space-y-3.5">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
                     Nome Completo:
@@ -980,54 +1306,151 @@ export const PortalGateway: React.FC<PortalGatewayProps> = ({ onClose }) => {
                   />
                 </div>
 
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Nível de Inscrição em Inglês (CEFR):
-                  </label>
-                  <select
-                    value={registerData.level}
-                    onChange={(e) =>
-                      setRegisterData((p) => ({ ...p, level: e.target.value as CEFRLevel }))
-                    }
-                    className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-300 focus:outline-hidden focus:ring-2 focus:ring-emerald-500 bg-white"
-                  >
-                    {(['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as CEFRLevel[]).map((lvl) => (
-                      <option key={lvl} value={lvl}>
-                        {lvl} - {CEFR_IELTS_MAP[lvl].name} ({CEFR_IELTS_MAP[lvl].ieltsBand})
-                      </option>
-                    ))}
-                  </select>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Telefone / WhatsApp:
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="+258 84 ..."
+                      value={registerData.phone}
+                      onChange={(e) => setRegisterData((p) => ({ ...p, phone: e.target.value }))}
+                      className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-300 focus:outline-hidden focus:ring-2 focus:ring-emerald-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Nível (CEFR):
+                    </label>
+                    <select
+                      value={registerData.level}
+                      onChange={(e) =>
+                        setRegisterData((p) => ({ ...p, level: e.target.value as CEFRLevel }))
+                      }
+                      className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-300 focus:outline-hidden focus:ring-2 focus:ring-emerald-500 bg-white"
+                    >
+                      {(['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as CEFRLevel[]).map((lvl) => (
+                        <option key={lvl} value={lvl}>
+                          {lvl} - {CEFR_IELTS_MAP[lvl].name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Código de Matrícula (Opcional para modo 7 dias):
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="Ex: ASDE-2025-0142"
-                    value={registerData.enrollmentCode}
-                    onChange={(e) =>
-                      setRegisterData((p) => ({ ...p, enrollmentCode: e.target.value }))
-                    }
-                    className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-300 focus:outline-hidden focus:ring-2 focus:ring-emerald-500 font-mono uppercase"
-                  />
-                </div>
+                {selectedClass.modality === 'Híbrido' && (
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Modalidade de Frequência:
+                    </label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setRegisterData((p) => ({ ...p, modality: 'Presencial' }))}
+                        className={`p-2.5 rounded-xl border text-xs font-bold cursor-pointer transition ${
+                          registerData.modality === 'Presencial'
+                            ? 'bg-emerald-700 text-white border-emerald-800'
+                            : 'bg-white text-slate-700 border-slate-300'
+                        }`}
+                      >
+                        Presencial ({selectedClass.tuitionPresencialMT || 1500} MT/mês)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setRegisterData((p) => ({ ...p, modality: 'Online Ao Vivo' }))}
+                        className={`p-2.5 rounded-xl border text-xs font-bold cursor-pointer transition ${
+                          registerData.modality === 'Online Ao Vivo'
+                            ? 'bg-emerald-700 text-white border-emerald-800'
+                            : 'bg-white text-slate-700 border-slate-300'
+                        }`}
+                      >
+                        Online ({selectedClass.tuitionOnlineMT || 2000} MT/mês)
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                <CameraPhotoCapture
+                  currentPhoto={registerData.avatar}
+                  onPhotoCaptured={(photo) => setRegisterData((prev) => ({ ...prev, avatar: photo }))}
+                  label="Fotografia do Formando (Opcional)"
+                />
 
                 <button
                   type="submit"
-                  className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md transition cursor-pointer flex items-center justify-center gap-2"
+                  className="w-full py-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-sm shadow-md transition cursor-pointer flex items-center justify-center gap-2"
                 >
                   <CheckCircle2 className="w-4 h-4" />
-                  <span>Guardar Perfil & Entrar no App</span>
+                  <span>Confirmar Inscrição & Gerar Código</span>
                 </button>
               </form>
+            </div>
+          )}
 
-              <div className="pt-2">
-                <BankingDetailsCard
-                  compact={true}
-                  title="Dados Bancários BIM para Pagamento da Taxa de Inscrição"
-                />
+          {/* ======================================================== */}
+          {/* SUBVIEW: ENROLLMENT CODE GENERATED SUCCESS */}
+          {/* ======================================================== */}
+          {subView === 'enrollment_success' && enrolledResult && (
+            <div className="max-w-md mx-auto text-center space-y-5 animate-in fade-in py-2">
+              <div className="inline-flex p-3 rounded-2xl bg-emerald-100 text-emerald-700">
+                <CheckCircle2 className="w-10 h-10" />
+              </div>
+
+              <div className="space-y-1">
+                <h2 className="text-xl font-black text-slate-900">Inscrição Confirmada</h2>
+                <p className="text-xs text-slate-600">
+                  {enrolledResult.studentName} • {enrolledResult.className}
+                </p>
+              </div>
+
+              <div className="p-5 rounded-2xl bg-slate-950 text-white border-2 border-emerald-500 space-y-2">
+                <span className="text-[10px] uppercase tracking-widest text-emerald-300 font-bold block">
+                  Seu Código (Número-Turma-Nível)
+                </span>
+                <div className="flex items-center justify-center gap-2">
+                  <span className="font-mono text-2xl font-black tracking-wider text-amber-300">
+                    {enrolledResult.code}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleCopy(enrolledResult.code, 'gen_code')}
+                    className="p-2 rounded-xl bg-emerald-800 hover:bg-emerald-700 text-white cursor-pointer"
+                    title="Copiar código"
+                  >
+                    {copiedItem === 'gen_code' ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                  </button>
+                </div>
+                <span className="text-[11px] text-emerald-200/80 block">
+                  Acesso ilimitado ao LET'S PRACTICE & Video Call da Turma ativo
+                </span>
+              </div>
+
+              <BankingDetailsCard compact={true} />
+
+              <div className="flex flex-col sm:flex-row gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setViewMode('student');
+                    setStudentTab('learn');
+                    if (onClose) onClose();
+                  }}
+                  className="flex-1 py-3 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs shadow-md transition cursor-pointer"
+                >
+                  Entrar no LET'S PRACTICE
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    openVideoRoom(enrolledResult.classId, 'student');
+                    if (onClose) onClose();
+                  }}
+                  className="flex-1 py-3 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-md transition cursor-pointer"
+                >
+                  Abrir Video Call da Turma
+                </button>
               </div>
             </div>
           )}

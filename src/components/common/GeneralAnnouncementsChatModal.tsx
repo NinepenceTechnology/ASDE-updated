@@ -28,34 +28,25 @@ interface UniversalChatMessage {
 }
 
 export const GeneralAnnouncementsChatModal: React.FC = () => {
-  const { schoolNotices, setSchoolNotices, cfpAuth, activeStudent, viewMode } = useApp();
+  const { notices, addNotice, cfpAuth, activeStudent, viewMode } = useApp();
   const [isOpen, setIsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'announcements' | 'chat'>('announcements');
 
-  // Community Chat State with rich initial messages
   const [messages, setMessages] = useState<UniversalChatMessage[]>([
     {
       id: 'm-1',
       authorName: 'Secretaria Acadêmica ASDE',
       authorRole: 'Secretaria',
-      text: 'Sejam bem-vindos ao ano letivo no CFP - ASDE! As pautas por nível dos 5 estilos de avaliação (Fala, Escuta, Escrita, Gramática e Leitura) já estão disponíveis para consulta.',
+      text: 'Sejam bem-vindos ao Centro de Formação Profissional ASDE! Consulte aqui os comunicados oficiais e participe do chat da comunidade.',
       timestamp: 'Hoje às 08:30',
       isAnnouncement: true,
     },
     {
       id: 'm-2',
-      authorName: 'Prof. David Ward',
+      authorName: 'Prof. David Alistair Ward',
       authorRole: 'Docente (C1/C2)',
-      text: 'Good morning everyone! Lembrem-se de praticar 15 minutos diários no Speech Lab e nos Exercícios Práticos para pontuar na competição semanal de horas do app.',
+      text: 'Good morning everyone! Lembrem-se de praticar diariamente na aba LET\'S PRACTICE e nos Exercícios Práticos.',
       timestamp: 'Hoje às 09:15',
-    },
-    {
-      id: 'm-3',
-      authorName: 'Lucas Gabriel',
-      authorRole: 'Formando',
-      authorLevel: 'B1',
-      text: 'Alguém para praticar o diálogo da Unit 2 de conversação hoje às 17h no Roleplay Simulator?',
-      timestamp: 'Hoje às 10:45',
     },
   ]);
 
@@ -65,8 +56,8 @@ export const GeneralAnnouncementsChatModal: React.FC = () => {
   const [isPostingAnnouncement, setIsPostingAnnouncement] = useState(false);
   const [newNotice, setNewNotice] = useState({
     title: '',
-    message: '',
-    priority: 'normal' as 'normal' | 'urgent',
+    content: '',
+    priority: 'normal' as 'normal' | 'important',
     target: 'all' as 'all' | 'students' | 'teachers',
   });
 
@@ -95,19 +86,15 @@ export const GeneralAnnouncementsChatModal: React.FC = () => {
 
   const handlePostAnnouncement = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newNotice.title.trim() || !newNotice.message.trim()) return;
+    if (!newNotice.title.trim() || !newNotice.content.trim()) return;
 
-    const createdNotice = {
-      id: `not-${Date.now()}`,
+    addNotice({
       title: newNotice.title.trim(),
-      message: newNotice.message.trim(),
-      date: new Date().toLocaleDateString('pt-PT'),
+      content: newNotice.content.trim(),
       target: newNotice.target,
       priority: newNotice.priority,
-    };
-
-    setSchoolNotices([createdNotice, ...schoolNotices]);
-    setNewNotice({ title: '', message: '', priority: 'normal', target: 'all' });
+    });
+    setNewNotice({ title: '', content: '', priority: 'normal', target: 'all' });
     setIsPostingAnnouncement(false);
   };
 
@@ -134,9 +121,9 @@ export const GeneralAnnouncementsChatModal: React.FC = () => {
             Anúncios Gerais & Chat
           </span>
 
-          {schoolNotices.length > 0 && (
+          {notices.length > 0 && (
             <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-slate-950 font-black text-[10px]">
-              {schoolNotices.length}
+              {notices.length}
             </span>
           )}
         </button>
@@ -183,7 +170,7 @@ export const GeneralAnnouncementsChatModal: React.FC = () => {
               }`}
             >
               <Bell className="w-3.5 h-3.5" />
-              <span>Anúncios Gerais ({schoolNotices.length})</span>
+              <span>Anúncios Gerais ({notices.length})</span>
             </button>
 
             <button
@@ -244,8 +231,8 @@ export const GeneralAnnouncementsChatModal: React.FC = () => {
                       required
                       rows={3}
                       placeholder="Mensagem aos formandos e docentes..."
-                      value={newNotice.message}
-                      onChange={(e) => setNewNotice({ ...newNotice, message: e.target.value })}
+                      value={newNotice.content}
+                      onChange={(e) => setNewNotice({ ...newNotice, content: e.target.value })}
                       className="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-300 focus:outline-hidden focus:ring-2 focus:ring-emerald-500 resize-none"
                     />
 
@@ -255,13 +242,13 @@ export const GeneralAnnouncementsChatModal: React.FC = () => {
                         onChange={(e) =>
                           setNewNotice({
                             ...newNotice,
-                            priority: e.target.value as 'normal' | 'urgent',
+                            priority: e.target.value as 'normal' | 'important',
                           })
                         }
                         className="flex-1 px-2 py-1.5 text-xs rounded-lg border border-slate-300 bg-white"
                       >
                         <option value="normal">Prioridade Normal</option>
-                        <option value="urgent">Prioridade Urgente</option>
+                        <option value="important">Prioridade Importante</option>
                       </select>
 
                       <button
@@ -275,7 +262,7 @@ export const GeneralAnnouncementsChatModal: React.FC = () => {
                 )}
 
                 {/* List of Announcements */}
-                {schoolNotices.map((notice) => (
+                {notices.map((notice) => (
                   <div
                     key={notice.id}
                     className="p-3.5 bg-white rounded-2xl border border-slate-200/90 shadow-xs space-y-2 hover:border-emerald-300 transition"
@@ -288,15 +275,15 @@ export const GeneralAnnouncementsChatModal: React.FC = () => {
                         </h4>
                       </div>
 
-                      {notice.priority === 'urgent' && (
+                      {notice.priority === 'important' && (
                         <span className="px-2 py-0.5 rounded-full text-[9px] font-black bg-rose-100 text-rose-800 shrink-0">
-                          URGENTE
+                          IMPORTANTE
                         </span>
                       )}
                     </div>
 
                     <p className="text-xs text-slate-600 leading-relaxed whitespace-pre-line">
-                      {notice.message}
+                      {notice.content}
                     </p>
 
                     <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-400">

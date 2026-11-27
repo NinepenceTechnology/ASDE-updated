@@ -16,10 +16,12 @@ import {
   Clock,
   Target,
   CheckSquare,
+  Users,
 } from 'lucide-react';
+import { UserPhoto } from '../common/UserPhoto';
 
 export const GradesEvaluator: React.FC = () => {
-  const { students, addStudentGrade, teachers, setActiveStudentId, setViewMode } = useApp();
+  const { students, addStudentGrade, teachers, setActiveStudentId, setViewMode, setAdminSection } = useApp();
 
   const [selectedStudentId, setSelectedStudentId] = useState<string>(students[0]?.id || '');
   const [termName, setTermName] = useState('Avaliação Bimestral 2025.1');
@@ -49,14 +51,18 @@ export const GradesEvaluator: React.FC = () => {
   );
   const [savedAlert, setSavedAlert] = useState(false);
 
-  // Update app metrics defaults when student changes
+  // Update selected student and app metrics defaults when student list/selection changes
   useEffect(() => {
-    if (selectedStudent) {
-      setAppExposureHours(selectedStudent.appProgress.hoursStudied || 30);
-      setAppExercisesScore(selectedStudent.appProgress.exercisesAverageScore || 88);
-      setAppCompletedExercises(selectedStudent.appProgress.exercisesCompletedCount || 25);
+    if (!selectedStudentId && students.length > 0) {
+      setSelectedStudentId(students[0].id);
+      return;
     }
-  }, [selectedStudentId]);
+    if (selectedStudent) {
+      setAppExposureHours(selectedStudent.appProgress.hoursStudied || 0);
+      setAppExercisesScore(selectedStudent.appProgress.exercisesAverageScore || 0);
+      setAppCompletedExercises(selectedStudent.appProgress.exercisesCompletedCount || 0);
+    }
+  }, [selectedStudentId, students, selectedStudent]);
 
   // Weighted overall calculation
   const overall = Math.round(
@@ -70,11 +76,11 @@ export const GradesEvaluator: React.FC = () => {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!termName.trim()) return;
+    if (!termName.trim() || !selectedStudent) return;
 
-    const levelMap = CEFR_IELTS_MAP[selectedStudent?.level || 'B1'];
+    const levelMap = CEFR_IELTS_MAP[selectedStudent.level || 'B1'];
 
-    addStudentGrade(selectedStudentId, {
+    addStudentGrade(selectedStudent.id, {
       term: termName,
       date: new Date().toLocaleDateString('pt-PT'),
       speaking,
@@ -93,6 +99,26 @@ export const GradesEvaluator: React.FC = () => {
     setSavedAlert(true);
     setTimeout(() => setSavedAlert(false), 3500);
   };
+
+  if (students.length === 0 || !selectedStudent) {
+    return (
+      <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-3 shadow-xs">
+        <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center mx-auto">
+          <Users className="w-6 h-6" />
+        </div>
+        <h2 className="text-lg font-black text-slate-900">Nenhum aluno inscrito ainda</h2>
+        <p className="text-xs text-slate-500 max-w-md mx-auto">
+          Inscreva o primeiro aluno em Cursos em Aberto ou na gestão de Formandos para lançar notas e avaliações CEFR / IELTS.
+        </p>
+        <button
+          onClick={() => setAdminSection('students')}
+          className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition cursor-pointer"
+        >
+          Ir para Inscrição de Alunos
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -390,10 +416,11 @@ export const GradesEvaluator: React.FC = () => {
           {/* Card: Active Student Overview */}
           <div className="bg-white p-5 rounded-2xl border border-emerald-200/80 shadow-xs space-y-3">
             <div className="flex items-center gap-3">
-              <img
-                src={selectedStudent?.avatar}
-                alt={selectedStudent?.name}
-                className="w-12 h-12 rounded-full object-cover border-2 border-emerald-500 shadow-sm"
+              <UserPhoto
+                src={selectedStudent.avatar}
+                name={selectedStudent.name}
+                size="lg"
+                borderClassName="border-2 border-emerald-500 shadow-sm"
               />
               <div className="min-w-0">
                 <h3 className="font-bold text-sm text-slate-900 truncate">

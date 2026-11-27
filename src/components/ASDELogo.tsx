@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 interface ASDELogoProps {
   className?: string;
   size?: 'sm' | 'md' | 'lg' | 'xl';
-  variant?: 'full' | 'compact' | 'shield-only';
+  variant?: 'full' | 'compact' | 'shield-only' | 'crest';
   showSubtitle?: boolean;
 }
 
@@ -13,7 +13,8 @@ export const ASDELogo: React.FC<ASDELogoProps> = ({
   variant = 'full',
   showSubtitle = true,
 }) => {
-  const [imageError, setImageError] = useState(false);
+  const [srcIndex, setSrcIndex] = useState(0);
+  const iconSources = ['/pwa-192x192.png', '/logo.png', '/asde_logo.jpg'];
 
   const shieldSizes = {
     sm: 'w-8 h-8',
@@ -36,16 +37,18 @@ export const ASDELogo: React.FC<ASDELogoProps> = ({
     xl: 'text-sm',
   };
 
+  const hideText = variant === 'shield-only' || variant === 'crest';
+
   return (
     <div className={`flex items-center gap-3 ${className}`}>
       {/* Shield Brand Emblem */}
-      <div className={`relative ${shieldSizes[size]} shrink-0 flex items-center justify-center`}>
-        {!imageError ? (
+      <div className={`relative ${shieldSizes[size]} shrink-0 flex items-center justify-center rounded-xl overflow-hidden bg-white p-0.5 shadow-xs`}>
+        {srcIndex < iconSources.length ? (
           <img
-            src="/asde_logo.jpg"
+            src={iconSources[srcIndex]}
             alt="Centro de Formação Profissional ASDE"
-            className="w-full h-full object-contain rounded-lg drop-shadow-xs"
-            onError={() => setImageError(true)}
+            className="w-full h-full object-contain rounded-lg"
+            onError={() => setSrcIndex((prev) => prev + 1)}
           />
         ) : (
           /* High-Fidelity SVG Fallback matching the exact uploaded logo */
@@ -97,7 +100,7 @@ export const ASDELogo: React.FC<ASDELogoProps> = ({
       </div>
 
       {/* Typography Label */}
-      {variant !== 'shield-only' && (
+      {!hideText && (
         <div className="flex flex-col leading-tight">
           <span className={`font-bold tracking-tight text-emerald-800 ${titleSizes[size]}`}>
             Centro de Formação

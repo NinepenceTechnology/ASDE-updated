@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { CEFR_IELTS_MAP, CEFRLevel } from '../../types';
+import { UserPhoto } from '../common/UserPhoto';
 import {
   Trophy,
   Medal,
@@ -90,10 +91,11 @@ export const Leaderboard: React.FC = () => {
 
             <div className="flex items-center gap-3.5 pt-3">
               <div className="relative shrink-0">
-                <img
+                <UserPhoto
                   src={topHoursStudent.avatar}
-                  alt={topHoursStudent.name}
-                  className="w-14 h-14 rounded-full object-cover border-2 border-emerald-400 shadow-md"
+                  name={topHoursStudent.name}
+                  size="lg"
+                  borderClassName="border-2 border-emerald-400 shadow-md"
                 />
                 <span className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-amber-400 text-amber-950 font-black text-[11px] flex items-center justify-center shadow-xs">
                   🥇
@@ -136,10 +138,11 @@ export const Leaderboard: React.FC = () => {
 
             <div className="flex items-center gap-3.5 pt-3">
               <div className="relative shrink-0">
-                <img
+                <UserPhoto
                   src={topGradesStudent.avatar}
-                  alt={topGradesStudent.name}
-                  className="w-14 h-14 rounded-full object-cover border-2 border-amber-400 shadow-md"
+                  name={topGradesStudent.name}
+                  size="lg"
+                  borderClassName="border-2 border-amber-400 shadow-md"
                 />
                 <span className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-amber-400 text-amber-950 font-black text-[11px] flex items-center justify-center shadow-xs">
                   🏆
@@ -283,10 +286,12 @@ export const Leaderboard: React.FC = () => {
           {/* Rank 2 - Silver */}
           <div className="bg-white rounded-2xl border border-slate-200 p-4 text-center space-y-2 shadow-xs order-1">
             <div className="relative inline-block">
-              <img
+              <UserPhoto
                 src={sortedStudents[1].avatar}
-                alt={sortedStudents[1].name}
-                className="w-14 h-14 rounded-full object-cover mx-auto border-2 border-slate-300 shadow-sm"
+                name={sortedStudents[1].name}
+                size="lg"
+                className="mx-auto"
+                borderClassName="border-2 border-slate-300 shadow-sm"
               />
               <span className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-slate-300 text-slate-800 font-black text-xs flex items-center justify-center shadow-xs">
                 2
@@ -311,10 +316,12 @@ export const Leaderboard: React.FC = () => {
           <div className="bg-gradient-to-b from-amber-50 via-emerald-50/40 to-white rounded-2xl border-2 border-amber-300 p-5 text-center space-y-2 shadow-md order-2 -translate-y-2">
             <div className="relative inline-block">
               <Crown className="w-6 h-6 text-amber-500 mx-auto -mb-1 animate-bounce" />
-              <img
+              <UserPhoto
                 src={sortedStudents[0].avatar}
-                alt={sortedStudents[0].name}
-                className="w-16 h-16 rounded-full object-cover mx-auto border-3 border-amber-400 shadow-md"
+                name={sortedStudents[0].name}
+                size="lg"
+                className="mx-auto"
+                borderClassName="border-2 border-amber-400 shadow-md"
               />
               <span className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-amber-400 text-amber-950 font-black text-xs flex items-center justify-center shadow-xs">
                 1
@@ -338,10 +345,12 @@ export const Leaderboard: React.FC = () => {
           {/* Rank 3 - Bronze */}
           <div className="bg-white rounded-2xl border border-slate-200 p-4 text-center space-y-2 shadow-xs order-3">
             <div className="relative inline-block">
-              <img
+              <UserPhoto
                 src={sortedStudents[2].avatar}
-                alt={sortedStudents[2].name}
-                className="w-14 h-14 rounded-full object-cover mx-auto border-2 border-amber-700/40 shadow-sm"
+                name={sortedStudents[2].name}
+                size="lg"
+                className="mx-auto"
+                borderClassName="border-2 border-amber-700/40 shadow-sm"
               />
               <span className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-amber-700 text-amber-100 font-black text-xs flex items-center justify-center shadow-xs">
                 3
@@ -390,10 +399,11 @@ export const Leaderboard: React.FC = () => {
                   #{index + 1}
                 </span>
 
-                <img
+                <UserPhoto
                   src={st.avatar}
-                  alt={st.name}
-                  className="w-10 h-10 rounded-full object-cover border border-slate-200"
+                  name={st.name}
+                  size="md"
+                  borderClassName="border border-slate-200"
                 />
 
                 <div>

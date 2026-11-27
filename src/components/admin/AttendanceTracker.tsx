@@ -14,6 +14,7 @@ import {
   Check,
   History,
 } from 'lucide-react';
+import { UserPhoto } from '../common/UserPhoto';
 
 export const AttendanceTracker: React.FC = () => {
   const { classes, students, sessions, saveAttendanceSession } = useApp();
@@ -24,6 +25,7 @@ export const AttendanceTracker: React.FC = () => {
   const [summary, setSummary] = useState<string>('');
   const [homeworkAssigned, setHomeworkAssigned] = useState<string>('');
   const [savedSuccess, setSavedSuccess] = useState(false);
+  const [formError, setFormError] = useState('');
 
   // Selected class students
   const classStudents = students.filter((s) => s.classId === selectedClassId);
@@ -45,10 +47,12 @@ export const AttendanceTracker: React.FC = () => {
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!selectedClassId) return;
     if (!topic.trim()) {
-      alert('Por favor, informe o tópico/conteúdo trabalhado na aula.');
+      setFormError('Por favor, informe o tópico/conteúdo trabalhado na aula.');
       return;
     }
+    setFormError('');
 
     const records: AttendanceEntry[] = classStudents.map((st) => ({
       studentId: st.id,
@@ -114,6 +118,13 @@ export const AttendanceTracker: React.FC = () => {
           <span>
             Chamada e diário salvos com sucesso! A frequência dos alunos e as tarefas no aplicativo foram sincronizadas em tempo real.
           </span>
+        </div>
+      )}
+
+      {formError && (
+        <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+          <span>{formError}</span>
         </div>
       )}
 
@@ -225,10 +236,10 @@ export const AttendanceTracker: React.FC = () => {
                       className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                     >
                       <div className="flex items-center gap-3">
-                        <img
+                        <UserPhoto
                           src={st.avatar}
-                          alt={st.name}
-                          className="w-9 h-9 rounded-full object-cover border border-slate-200"
+                          name={st.name}
+                          size="sm"
                         />
                         <div>
                           <span className="font-bold text-xs text-slate-800 block">

@@ -108,7 +108,7 @@ export const Header: React.FC = () => {
               <button
                 onClick={() => setPortalGateOpen(true)}
                 className="flex items-center gap-2 cursor-pointer text-left group"
-                title="Abrir Seleção de Portal (CFP - ASDE ou FORMANDO)"
+                title="Abrir Seleção de Portal (CFP - ASDE ou CURSOS EM ABERTO)"
               >
                 <ASDELogo size="md" variant="full" />
               </button>
@@ -163,7 +163,11 @@ export const Header: React.FC = () => {
               <button
                 id="switch-student-app-btn"
                 onClick={() => {
-                  setViewMode('student');
+                  if (!studentAuth?.isAuthenticated) {
+                    setPortalGateOpen(true);
+                  } else {
+                    setViewMode('student');
+                  }
                 }}
                 className={`flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer ${
                   viewMode === 'student'
@@ -172,7 +176,7 @@ export const Header: React.FC = () => {
                 }`}
               >
                 <GraduationCap className="w-3.5 sm:w-4 h-3.5 sm:h-4" />
-                <span>FORMANDO</span>
+                <span>CURSOS EM ABERTO</span>
                 <span className="flex h-2 w-2 relative">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-300 opacity-75"></span>
                   <span className="relative inline-flex rounded-full h-2 w-2 bg-white"></span>
@@ -194,11 +198,15 @@ export const Header: React.FC = () => {
                     onChange={(e) => setActiveStudentId(e.target.value)}
                     className="text-xs font-semibold text-slate-800 bg-transparent border-none focus:ring-0 cursor-pointer max-w-[110px] sm:max-w-[170px] truncate"
                   >
-                    {students.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name} ({s.level})
-                      </option>
-                    ))}
+                    {students.length === 0 ? (
+                      <option value="">Visitante • Let's Practice</option>
+                    ) : (
+                      students.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name} ({s.enrollmentCode})
+                        </option>
+                      ))
+                    )}
                   </select>
 
                   {/* Smartphone Preview toggle */}
@@ -231,14 +239,14 @@ export const Header: React.FC = () => {
               {/* Universal PWA Install Button for iOS, APK, and Windows */}
               <PWAInstallButton />
 
-              {/* Trocar Portal / Sair */}
+              {/* Trocar Portal / Cursos em Aberto */}
               <button
                 onClick={() => setPortalGateOpen(true)}
-                title="Trocar de Portal (CFP - ASDE ou FORMANDO)"
+                title="Abrir Menu Inicial (CFP - ASDE / CURSOS EM ABERTO)"
                 className="flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-xl border border-emerald-300 bg-emerald-50/80 hover:bg-emerald-100 text-emerald-900 text-xs font-bold transition cursor-pointer"
               >
                 <KeyRound className="w-3.5 h-3.5 text-emerald-700" />
-                <span className="hidden md:inline">Trocar Portal</span>
+                <span className="hidden md:inline">Menu Inicial</span>
               </button>
 
               {/* Reset Data for Testing */}

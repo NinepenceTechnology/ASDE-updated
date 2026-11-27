@@ -163,8 +163,10 @@ export const QuickSearchAIModal: React.FC<QuickSearchAIModalProps> = ({
         partOfSpeech: data.partOfSpeech || 'Termo / Conceito',
         cefrLevel: data.cefrLevel || 'B1',
         ipa: data.ipa || '',
-        definitionPt: data.definitionPt || 'Definição detalhada gerada pela IA.',
-        definitionEn: data.definitionEn || 'Clear academic definition provided by AI.',
+        audioUrl: data.audioUrl || '',
+        sourceLabel: data.sourceLabel || 'Oxford / Cambridge Lexicon',
+        definitionPt: data.definitionPt || 'Definição lexical detalhada.',
+        definitionEn: data.definitionEn || 'Academic English definition.',
         grammarRule: data.grammarRule || '',
         formula: data.formula || '',
         examples: data.examples || [
@@ -180,18 +182,30 @@ export const QuickSearchAIModal: React.FC<QuickSearchAIModalProps> = ({
       setSelectedItem(formattedItem);
     } catch (err: any) {
       console.warn('AI search error, falling back to local dataset:', err);
-      // Fallback: check if local exists
       const match = BUILTIN_GRAMMAR_DICTIONARY.find(
         (b) => b.term.toLowerCase() === target.toLowerCase() || b.keywords.includes(target.toLowerCase())
       );
       if (match) {
         setSelectedItem(match);
       } else {
-        setAiError('A pesquisa da IA conectou-se ao índice institucional de segurança.');
+        setAiError('Sem conexão ao servidor neste momento. Tente um termo do índice local.');
       }
     } finally {
       setIsLoadingAi(false);
     }
+  };
+
+  const playTermAudio = (term: string, audioUrl?: string) => {
+    if (audioUrl) {
+      try {
+        const audio = new Audio(audioUrl);
+        audio.play().catch(() => playEnglishAudio(term));
+        return;
+      } catch {
+        // Fallback to Web Speech API
+      }
+    }
+    playEnglishAudio(term);
   };
 
   // Trigger Grammar Checker
@@ -227,6 +241,10 @@ export const QuickSearchAIModal: React.FC<QuickSearchAIModalProps> = ({
         isCorrect = false;
         corrected = checkerSentence.replace(/don't/i, "doesn't");
         explanation = 'Na 3ª pessoa do singular (He/She/It), usa-se "doesn\'t", e não "don\'t".';
+      } else if (lower.includes('married with')) {
+        isCorrect = false;
+        corrected = checkerSentence.replace(/married with/i, 'married to');
+        explanation = 'Em inglês usa-se "married to" (casado com), nunca "married with".';
       }
 
       setCheckerResult({
@@ -278,11 +296,11 @@ export const QuickSearchAIModal: React.FC<QuickSearchAIModalProps> = ({
                 <h2 className="text-base sm:text-lg font-black tracking-tight text-white flex items-center gap-2">
                   <span>Quick Search AI • Gramática & Dicionário</span>
                   <span className="text-[10px] bg-emerald-400 text-slate-950 font-black px-2 py-0.5 rounded-full uppercase">
-                    Gemini 3.8
+                    Oxford • Cambridge • IA
                   </span>
                 </h2>
                 <p className="text-[11px] text-emerald-200/80">
-                  Consulte regras, pronúncias IPA, phrasal verbs, falsos cognatos e examine frases em segundos.
+                  Pesquise em Português ou Inglês: pronúncia IPA, regras gramaticais, phrasal verbs e corretor de frases.
                 </p>
               </div>
             </div>
@@ -624,11 +642,14 @@ export const QuickSearchAIModal: React.FC<QuickSearchAIModalProps> = ({
                         type="button"
                         onClick={() => handleSearchAi()}
                         disabled={isLoadingAi}
-                        className="w-full py-2 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs transition cursor-pointer flex items-center justify-center gap-1.5 shadow-sm"
+                        className="w-full py-2.5 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs transition cursor-pointer flex items-center justify-center gap-1.5 shadow-sm"
                       >
                         <Sparkles className="w-3.5 h-3.5" />
-                        <span>Gerar Análise Completa com Gemini AI</span>
+                        <span>Consultar Dicionário & Gramática (IA)</span>
                       </button>
+                      {aiError && (
+                        <p className="text-[11px] text-rose-600 font-medium">{aiError}</p>
+                      )}
                     </div>
                   )}
                 </div>
@@ -650,8 +671,8 @@ export const QuickSearchAIModal: React.FC<QuickSearchAIModalProps> = ({
                               {selectedItem.partOfSpeech}
                             </span>
                           )}
-                          <span className="text-[10px] text-slate-400 font-mono">
-                            CFPA Academic Index
+                          <span className="text-[10px] text-emerald-700 font-mono font-semibold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200/70">
+                            {selectedItem.sourceLabel || 'Oxford / Cambridge • Índice CFPA'}
                           </span>
                         </div>
 
@@ -669,7 +690,7 @@ export const QuickSearchAIModal: React.FC<QuickSearchAIModalProps> = ({
                         {/* Audio Pronunciation Button */}
                         <button
                           type="button"
-                          onClick={() => playEnglishAudio(selectedItem.term)}
+                          onClick={() => playTermAudio(selectedItem.term, selectedItem.audioUrl)}
                           className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition cursor-pointer flex items-center gap-1.5"
                           title="Ouvir pronúncia nativa"
                         >

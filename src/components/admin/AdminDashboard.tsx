@@ -136,8 +136,8 @@ export const AdminDashboard: React.FC = () => {
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="text-2xl font-black text-slate-900">{activeStudents.length}</span>
-            <span className="text-xs text-emerald-600 font-semibold flex items-center">
-              <TrendingUp className="w-3.5 h-3.5 mr-0.5" /> +12% no mês
+            <span className="text-xs text-emerald-600 font-semibold">
+              {activeStudents.length === 0 ? 'Pronto para inscrições' : 'Inscritos ativos'}
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-1">
@@ -299,41 +299,47 @@ export const AdminDashboard: React.FC = () => {
             </p>
 
             <div className="space-y-2.5">
-              {atRiskStudents.map((st) => (
-                <div
-                  key={st.id}
-                  className="p-3 rounded-xl border border-slate-100 bg-slate-50 hover:border-indigo-200 transition-colors flex items-center justify-between"
-                >
-                  <div className="flex items-center gap-3">
-                    <UserPhoto
-                      src={st.avatar}
-                      name={st.name}
-                      size="sm"
-                    />
-                    <div>
-                      <div className="font-semibold text-xs text-slate-800">{st.name}</div>
-                      <div className="text-[11px] text-slate-500 flex items-center gap-2">
-                        <span>Freq: <strong className={st.attendancePercent < 80 ? 'text-rose-600' : 'text-slate-700'}>{st.attendancePercent}%</strong></span>
-                        <span>•</span>
-                        <span className={st.tuitionStatus === 'overdue' ? 'text-rose-600 font-semibold' : 'text-slate-600'}>
-                          {st.tuitionStatus === 'overdue' ? 'Mensalidade Atrasada' : 'Pendente'}
-                        </span>
+              {atRiskStudents.length === 0 ? (
+                <p className="text-xs text-slate-400 py-6 text-center bg-slate-50 rounded-xl border border-slate-100">
+                  Nenhum formando em atenção no momento.
+                </p>
+              ) : (
+                atRiskStudents.map((st) => (
+                  <div
+                    key={st.id}
+                    className="p-3 rounded-xl border border-slate-100 bg-slate-50 hover:border-indigo-200 transition-colors flex items-center justify-between"
+                  >
+                    <div className="flex items-center gap-3">
+                      <UserPhoto
+                        src={st.avatar}
+                        name={st.name}
+                        size="sm"
+                      />
+                      <div>
+                        <div className="font-semibold text-xs text-slate-800">{st.name}</div>
+                        <div className="text-[11px] text-slate-500 flex items-center gap-2">
+                          <span>Freq: <strong className={st.attendancePercent < 80 ? 'text-rose-600' : 'text-slate-700'}>{st.attendancePercent}%</strong></span>
+                          <span>•</span>
+                          <span className={st.tuitionStatus === 'overdue' ? 'text-rose-600 font-semibold' : 'text-slate-600'}>
+                            {st.tuitionStatus === 'overdue' ? 'Mensalidade Atrasada' : 'Pendente'}
+                          </span>
+                        </div>
                       </div>
                     </div>
-                  </div>
 
-                  <button
-                    onClick={() => {
-                      setActiveStudentId(st.id);
-                      setViewMode('student');
-                    }}
-                    title="Simular e visualizar app deste aluno"
-                    className="text-[11px] px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 font-semibold transition cursor-pointer"
-                  >
-                    Ver App
-                  </button>
-                </div>
-              ))}
+                    <button
+                      onClick={() => {
+                        setActiveStudentId(st.id);
+                        setViewMode('student');
+                      }}
+                      title="Simular e visualizar app deste aluno"
+                      className="text-[11px] px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 font-semibold transition cursor-pointer"
+                    >
+                      Ver App
+                    </button>
+                  </div>
+                ))
+              )}
             </div>
           </div>
 
